@@ -16,7 +16,9 @@ The facts below were verified against DSH 0.2.2-rc.5 on this machine.
 - [dsh-sidebar-tweaks](plugins/dsh-sidebar-tweaks/)
 - [dsh-brand](plugins/dsh-brand/)
 - [dsh-writing-style](plugins/dsh-writing-style/)
+- [dsh-paths](plugins/dsh-paths/)
 - [dsh-usage](plugins/dsh-usage/)
+- [dsh-session-archive](plugins/dsh-session-archive/)
 
 ## Editing the DSH configuration
 
@@ -149,7 +151,7 @@ Then read the owning package's `README.md` for its `Config` keys before overridi
 - Author and edit plugins **only** under `plugins/<package-name>/` in this checkout. Do not start plugin source trees under `/root`.
 - Install with Plugin Manager: `install_bundle` with the absolute directory, or **Plugins, Add plugin**
   in the GUI. Never hand-edit the profile's `package.json` or run pnpm in the profile directory.
-  The profile then links the package (`"@local/<name>": "link:/apps/dsh-plugins/plugins/<name>"`) and appends it to the bundle list.
+  The profile then links the package (`"@local/<name>": "link:/root/.dsh/apps/dsh-plugins/plugins/<name>"`) and appends it to the bundle list.
 - Package names follow `@local/<name>` and need not equal the directory name (`plugins/dsh-mcp-searxng` is `@local/mcp-searxng`); check each `package.json`. Bundle metadata (`meta.title`, `meta.description`, icon) lives in each package's `locale/*.json` and `icon.svg`.
 
 ### Update an installed plugin
@@ -175,7 +177,14 @@ after a DSH upgrade, then the page refreshed:
     node core-patches/chat-loader-phrase.mjs              # lets @local/dsh-brand supply the loading phrase
     node plugins/dsh-brand/patch-frontend.mjs            # favicons, installed-app icons, <title>, manifest name
 
-### Writing style
+### Where things live
+
+The persistent volume is `/root/.dsh`. The apps tree lives at `/root/.dsh/apps` (plugins, skills,
+`AGENTS.md`). `/apps` is a symlink to it, recreated at every boot by `@local/dsh-paths`, so sessions
+and configs that name `/apps` keep working. The profile links each plugin with a `link:` path under
+`/root/.dsh/apps/dsh-plugins/plugins/`.
+
+## Writing style
 
 The `user-writing-style` skill governs every file in this repo: docs, comments, commit messages, and
 locale text. The rules and the editable text live in `plugins/dsh-writing-style/style.md`. Two tools
@@ -199,14 +208,16 @@ A block that is copied verbatim from upstream (the plan-mode prompt in the dispa
 
 | Bundle | Installed from | State |
 |---|---|---|
-| `@local/dsh-usage` | `/apps/dsh-plugins/plugins/dsh-usage` | repo (canonical) |
-| `@local/dsh-dispatcher` | `/apps/dsh-plugins/plugins/dsh-dispatcher` | repo (canonical) |
-| `@local/dsh-skill-mention` | `/apps/dsh-plugins/plugins/dsh-skill-mention` | repo (canonical) |
-| `@local/dsh-session-mention` | `/apps/dsh-plugins/plugins/dsh-session-mention` | repo (canonical) |
-| `@local/dsh-sidebar-tweaks` | `/apps/dsh-plugins/plugins/dsh-sidebar-tweaks` | repo (canonical) |
-| `@local/dsh-brand` | `/apps/dsh-plugins/plugins/dsh-brand` | repo (canonical) |
-| `@local/dsh-writing-style` | `/apps/dsh-plugins/plugins/dsh-writing-style` | repo (canonical) |
-| `@local/dsh-mcp-searxng` | `/apps/dsh-plugins/plugins/dsh-mcp-searxng` | repo (canonical) |
+| `@local/dsh-usage` | `/root/.dsh/apps/dsh-plugins/plugins/dsh-usage` | repo (canonical) |
+| `@local/dsh-dispatcher` | `/root/.dsh/apps/dsh-plugins/plugins/dsh-dispatcher` | repo (canonical) |
+| `@local/dsh-skill-mention` | `/root/.dsh/apps/dsh-plugins/plugins/dsh-skill-mention` | repo (canonical) |
+| `@local/dsh-session-mention` | `/root/.dsh/apps/dsh-plugins/plugins/dsh-session-mention` | repo (canonical) |
+| `@local/dsh-sidebar-tweaks` | `/root/.dsh/apps/dsh-plugins/plugins/dsh-sidebar-tweaks` | repo (canonical) |
+| `@local/dsh-brand` | `/root/.dsh/apps/dsh-plugins/plugins/dsh-brand` | repo (canonical) |
+| `@local/dsh-writing-style` | `/root/.dsh/apps/dsh-plugins/plugins/dsh-writing-style` | repo (canonical) |
+| `@local/dsh-mcp-searxng` | `/root/.dsh/apps/dsh-plugins/plugins/dsh-mcp-searxng` | repo (canonical) |
+| `@local/dsh-session-archive` | `/root/.dsh/apps/dsh-plugins/plugins/dsh-session-archive` | repo (canonical) |
+| `@local/dsh-paths` | `/root/.dsh/apps/dsh-plugins/plugins/dsh-paths` | repo (canonical) |
 
 Every profile link now resolves into this checkout. Nothing is installed from `/root`. Host-side
 plugin code (`index.js`, `tools.js`) imports `@deepseek-ai/*` with Node's own resolver. That resolver
@@ -221,5 +232,5 @@ ln -sfn "$DSH_INSTALL_DIR/node_modules" plugins/<package-name>/node_modules
 To migrate a link to this checkout without a restart:
 
 1. Run `remove_bundle <name>`.
-2. Run `install_bundle /apps/dsh-plugins/plugins/<package-name>`.
+2. Run `install_bundle /root/.dsh/apps/dsh-plugins/plugins/<package-name>`.
 3. Delete the `/root` copy, but only after `diff -rq` shows the repo copy is the one you want.

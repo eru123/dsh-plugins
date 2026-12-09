@@ -29,7 +29,7 @@ About 430 words, roughly 600 tokens, added to every request. The text sits in th
 - `index.js`: the section registration.
 
 The full skill, with the audit procedure, is also installed as a global skill at
-`/apps/skills/user-writing-style/SKILL.md`. So `$user-writing-style` references work, and the audit
+`/root/.dsh/apps/skills/user-writing-style/SKILL.md`. So `$user-writing-style` references work, and the audit
 steps can be loaded on demand.
 
 ## Enforcement

@@ -96,7 +96,7 @@ Each compaction is itself one model request and a cache miss, so the threshold s
 ## A/B result (one run each, same task, same model, same workspace)
 
 Read-only investigation of DSH's tool scheduling, five questions, report to a file. Treatment adds
-the batching instruction to `/apps/AGENTS.md`.
+the batching instruction to `/root/.dsh/apps/AGENTS.md`.
 
 | | Control | Treatment | Δ |
 |---|---|---|---|

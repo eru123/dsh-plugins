@@ -20,8 +20,10 @@ import { createTaskRelay } from './relay.js'
 
 export const SETTINGS_NS = 'dispatcher'
 
-/** Default working directory for dispatched tasks: /apps when present, otherwise the home directory. */
-export const DEFAULT_CWD = existsSync('/apps') ? '/apps' : homedir()
+// Default working directory for dispatched tasks: the persistent apps tree (/root/.dsh/apps), else
+// /apps when present, else the home directory.
+const APPS = '/root/.dsh/apps'
+export const DEFAULT_CWD = existsSync(APPS) ? APPS : existsSync('/apps') ? '/apps' : homedir()
 
 /** Canonical task modes. The settings page maps each to a provider/model; the dispatch tool names them. */
 export const MODES = ['smart', 'fast', 'instant', 'coding', 'writing', 'analysis', 'research', 'review']

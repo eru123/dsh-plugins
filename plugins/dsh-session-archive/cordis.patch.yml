@@ -1,0 +1,5 @@
+# Root-level Host row: the tool registers globally, so every agent in every preset can call it.
+- insert:
+    - id: session-archive
+      name: '@local/dsh-session-archive'
+      config: {}

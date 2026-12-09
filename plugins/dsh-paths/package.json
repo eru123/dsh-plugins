@@ -1,0 +1,10 @@
+{
+  "name": "@local/dsh-paths",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Keeps the /apps path alive as a link to the persistent tree (/root/.dsh/apps), so sessions and configs that name /apps keep working after a container restart.",
+  "type": "module",
+  "exports": { ".": "./index.js", "./package.json": "./package.json" },
+  "files": ["index.js", "cordis.patch.yml", "README.md"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

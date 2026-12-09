@@ -1,0 +1,4 @@
+# Root-level Host row: runs at composition, before any session resumes.
+- insert:
+    - id: paths
+      name: '@local/dsh-paths'

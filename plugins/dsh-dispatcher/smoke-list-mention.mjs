@@ -8,7 +8,7 @@ const ID = 'session-7263f2cb-03c5-4649-9481-380ce63f7fcc'
 const TITLE = 'Create GitHub SSH Keys'
 const snapshot = { byId: { [ID]: { id: ID, title: TITLE, cwd: '/root', updatedAt: Date.now() } }, ids: [ID] }
 const ctx = {
-  dispatcher: { routes: () => [], defaultCwd: () => '/apps', promptTask: async () => ({}) },
+  dispatcher: { routes: () => [], defaultCwd: () => '/root/.dsh/apps', promptTask: async () => ({}) },
   workspaceRegistry: { archivedSessionIds: new Set() },
   agents: { get: () => undefined },
   sessionQuery: {

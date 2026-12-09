@@ -35,5 +35,5 @@ then hard-refresh the Web GUI. Unpatched, `$` simply does not trigger; nothing e
 
 1. Hard-refresh http://127.0.0.1:3079
 2. Type `$` in the composer -> "Skills" menu; `$gi` filters to `git`.
-3. Enter/click -> `$git` chip. Send -> the model receives `[git](/apps/skills/git/SKILL.md)`.
+3. Enter/click -> `$git` chip. Send -> the model receives `[git](/root/.dsh/apps/skills/git/SKILL.md)`.
 4. Hand-type `$git ` -> highlighted only, sent verbatim.

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session archive tool",
+    "description": "Lets the agent archive or unarchive a conversation on request. An archive of the current conversation applies when its turn ends. A conversation with running work is refused unless the agent asks to stop that work."
+  }
+}
