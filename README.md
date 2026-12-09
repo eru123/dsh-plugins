@@ -180,7 +180,7 @@ after a DSH upgrade, then the page refreshed:
 ### Where things live
 
 The persistent volume is `/root/.dsh`. The apps tree lives at `/root/.dsh/apps` (plugins, skills,
-`AGENTS.md`). `/apps` is a symlink to it, recreated at every boot by `@local/dsh-paths`, so sessions
+`AGENTS.md`, and `dotfiles`: `.bashrc`, `.profile`, `.gitconfig`, `.ssh`, `.cargo`). `/apps` is a symlink to it, recreated at every boot by `@local/dsh-paths`, so sessions
 and configs that name `/apps` keep working. The profile links each plugin with a `link:` path under
 `/root/.dsh/apps/dsh-plugins/plugins/`.
 
