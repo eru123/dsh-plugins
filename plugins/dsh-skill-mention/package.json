@@ -11,9 +11,16 @@
     "./package.json": "./package.json"
   },
   "icon": "./icon.svg",
-  "files": ["index.js", "client.js", "cordis.patch.yml", "icon.svg"],
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg"
+  ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "inject": [

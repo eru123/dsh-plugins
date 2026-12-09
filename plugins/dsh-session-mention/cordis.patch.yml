@@ -1,0 +1,4 @@
+# Root-level row beside the other client-UI plugins.
+- insert:
+    - id: session-mention
+      name: '@local/dsh-session-mention'

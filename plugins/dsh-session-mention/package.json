@@ -1,0 +1,30 @@
+{
+  "name": "@local/dsh-session-mention",
+  "version": "1.0.0",
+  "private": true,
+  "description": "`#` session mentions for the DSH Web composer: a popup over the caret, an atomic `#Title` chip that opens the session on click, and canonical `@[title](dsh-session:id)` serialization so the model receives the referenced session's context.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "icon": "./icon.svg",
+  "files": ["index.js", "client.js", "cordis.patch.yml", "icon.svg", "README.md"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-input-trigger",
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-api-workspace-controller",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}

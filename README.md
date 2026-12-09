@@ -9,6 +9,7 @@ When changing DSH itself or its profile, work from the installed version's own d
 - [dsh-dispatcher](plugins/dsh-dispatcher/)
 - [dsh-mcp-searxng](plugins/dsh-mcp-searxng/)
 - [dsh-skill-mention](plugins/dsh-skill-mention/)
+- [dsh-session-mention](plugins/dsh-session-mention/)
 - [dsh-usage](plugins/dsh-usage/)
 
 ## Editing the DSH configuration
@@ -150,6 +151,16 @@ Because installs are links, edits to the source are live at the **next recomposi
 - Node caches loaded modules by path, so a change to the same files is *not* seen by a plain row reload — only a recomposition (or a restart) re-imports it.
 - `install_bundle` reports `application: applied` (live), `failed` (with the activation diagnostic — fix and recompose), or `restart-required`.
 
+### Core patches
+
+Some features need a surgical edit to a shipped bundle (trigger characters, fixed sidebar rows, hidden
+sessions). They live in `core-patches/` as idempotent scripts with `.orig` backups and must be re-run
+after a DSH upgrade, then the page refreshed:
+
+    node core-patches/input-triggers.mjs            # / @ $ # composer triggers
+    node plugins/dsh-dispatcher/patch-sidebar-fixed-row.mjs
+    node plugins/dsh-dispatcher/patch-sidebar-hidden-sessions.mjs
+
 ### Verify
 
 - Host half: `dsh --profile web --dump-config` for the rows; `curl -i http://127.0.0.1:3079/<route>` for any HTTP route the plugin serves. The shell itself is authenticated, so do not expect to fetch the SPA or `/plugins` bundles with curl.
@@ -163,6 +174,7 @@ Because installs are links, edits to the source are live at the **next recomposi
 | `@local/dsh-usage` | `/apps/dsh-plugins/plugins/dsh-usage` | repo (canonical) |
 | `@local/dsh-dispatcher` | `/apps/dsh-plugins/plugins/dsh-dispatcher` | repo (canonical) |
 | `@local/dsh-skill-mention` | `/apps/dsh-plugins/plugins/dsh-skill-mention` | repo (canonical) |
+| `@local/dsh-session-mention` | `/apps/dsh-plugins/plugins/dsh-session-mention` | repo (canonical) |
 | `@local/dsh-mcp-searxng` | `/apps/dsh-plugins/plugins/dsh-mcp-searxng` | repo (canonical) |
 
 Every profile link now resolves into this checkout; nothing is installed from `/root`. Host-side plugin

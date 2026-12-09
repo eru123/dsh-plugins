@@ -13,11 +13,11 @@
 - `client.js` - browser half (hand-authored Client Modules lazy-CJS format; no build step)
 - `index.js` - host half (no-op)
 - `cordis.patch.yml` - inserts the root-level row
-- `patch-core.mjs` - **required** core patch (see below); idempotent, keeps `.orig` backups
+- core patch: **required**, shared with `dsh-session-mention` — see `core-patches/input-triggers.mjs` at the repo root
 
 ## Core patch (why it exists)
 
-The shipped input-trigger pipeline only knows `/` and `@` as trigger chars. `patch-core.mjs`
+The shipped input-trigger pipeline only knows `/` and `@` as trigger chars. `core-patches/input-triggers.mjs`
 surgically patches two built bundles in the DSH install so `$` is a third trigger:
 
 - `dsh-client-ui-input-trigger/lib/client.js` - detector scans for `$` (same boundary rules as `/`;
@@ -25,9 +25,9 @@ surgically patches two built bundles in the DSH install so `$` is a third trigge
 - `dsh-client-ui-conversation/lib/client.js` - `$name` draft decoration + openable; chip marker
   derives from the ref's trigger char instead of a hardcoded `@`.
 
-**A DSH upgrade overwrites these two bundles.** Re-apply after upgrading:
+**A DSH upgrade overwrites these bundles.** Re-apply after upgrading:
 
-    node /root/dsh-skill-mention/patch-core.mjs
+    node core-patches/input-triggers.mjs
 
 then hard-refresh the Web GUI. Unpatched, `$` simply does not trigger; nothing else breaks.
 
