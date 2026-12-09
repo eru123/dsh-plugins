@@ -62,6 +62,7 @@ window.__ModuleLoader__.load({
 .dshUsageRoot[data-wide='false'] .dshUsageTrigger { width: 36px; height: 36px; justify-content: center; gap: 0; padding: 0; border-inline: 0; background-clip: border-box; }
 @media (hover: hover) { .dshUsageTrigger:hover { background-color: var(--dsw-alias-interactive-bg-hover); } }
 .dshUsageLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dshUsageRoot .dshUsageIcon { flex: none; width: 16px; height: 16px; }
 .dshUsageRoot[data-wide='false'] .dshUsageIcon { width: 18px; height: 18px; }
 .dshUsageShortcut { flex: none; margin-left: auto; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
 .dshUsageOverlay { pointer-events: auto; position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: max(24px, var(--dsh-frame-overlay-top, 24px)) 24px; }
@@ -111,10 +112,12 @@ window.__ModuleLoader__.load({
     // no primitives import) so the row reads as the Settings control users know.
     const COG_INNER = 'M8 9.75012C8.9665 9.75012 9.75 8.96662 9.75 8.00012C9.75 7.03362 8.9665 6.25012 8 6.25012C7.0335 6.25012 6.25 7.03362 6.25 8.00012C6.25 8.96662 7.0335 9.75012 8 9.75012Z';
     const COG_OUTER = 'M13.0107 7.79377C12.9505 7.89401 12.9205 7.94413 12.9205 7.99951C12.9205 8.0549 12.9505 8.10502 13.0106 8.20528L13.9849 9.83006C14.045 9.93029 14.0751 9.9804 14.0751 10.0358C14.0751 10.0911 14.045 10.1413 13.9849 10.2415L13.0037 11.8777C12.9468 11.9726 12.9184 12.0201 12.8725 12.0461C12.8267 12.072 12.7713 12.072 12.6607 12.072H10.6704C10.5598 12.072 10.5045 12.072 10.4586 12.098C10.4128 12.1239 10.3843 12.1714 10.3274 12.2662L9.33825 13.9142C9.28133 14.009 9.25287 14.0564 9.20703 14.0823C9.16118 14.1083 9.10588 14.1083 8.99529 14.1083H7.00486C6.89426 14.1083 6.83896 14.1083 6.79312 14.0823C6.74727 14.0564 6.71881 14.009 6.6619 13.9142L5.67273 12.2662C5.61581 12.1714 5.58735 12.1239 5.54151 12.098C5.49566 12.072 5.44036 12.072 5.32977 12.072H3.33945C3.2288 12.072 3.17347 12.072 3.12761 12.0461C3.08176 12.0201 3.0533 11.9726 2.9964 11.8777L2.0152 10.2415C1.9551 10.1413 1.92505 10.0911 1.92505 10.0358C1.92505 9.9804 1.9551 9.93029 2.0152 9.83006L2.98951 8.20528C3.04963 8.10502 3.07969 8.0549 3.07969 7.99951C3.07968 7.94413 3.04961 7.89401 2.98946 7.79377L2.01529 6.17011C1.95514 6.06987 1.92507 6.01975 1.92507 5.96437C1.92506 5.90899 1.95512 5.85886 2.01524 5.7586L2.9964 4.1224C3.0533 4.0275 3.08176 3.98005 3.12761 3.95408C3.17347 3.92811 3.2288 3.92811 3.33945 3.92811H5.32977C5.44036 3.92811 5.49566 3.92811 5.54151 3.90216C5.58735 3.87621 5.61581 3.82879 5.67273 3.73397L6.6619 2.08599C6.71881 1.99116 6.74727 1.94375 6.79312 1.9178C6.83896 1.89185 6.89426 1.89185 7.00486 1.89185H8.99529C9.10588 1.89185 9.16118 1.89185 9.20703 1.9178C9.25287 1.94375 9.28133 1.99116 9.33825 2.08599L10.3274 3.73397C10.3843 3.82879 10.4128 3.87621 10.4586 3.90216C10.5045 3.92811 10.5598 3.92811 10.6704 3.92811H12.6607C12.7713 3.92811 12.8267 3.92811 12.8725 3.95408C12.9184 3.98005 12.9468 4.0275 13.0037 4.1224L13.9849 5.7586C14.045 5.85886 14.0751 5.90899 14.0751 5.96437C14.0751 6.01975 14.045 6.06987 13.9849 6.17011L13.0107 7.79377Z';
-    const IconSettings = () => h('svg', { className: 'dshUsageIcon', viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+    // Both icons carry explicit width/height: a viewBox-only SVG has no intrinsic size, so in the
+    // wide sidebar (no CSS override) it would otherwise expand to its container and wreck the footer.
+    const IconSettings = () => h('svg', { className: 'dshUsageIcon', width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
       h('path', { d: COG_INNER, stroke: 'currentColor', strokeWidth: 1.3 }),
       h('path', { d: COG_OUTER, stroke: 'currentColor', strokeWidth: 1.3, strokeMiterlimit: 10, strokeLinejoin: 'round' }));
-    const IconUsage = () => h('svg', { className: 'dshUsageIcon', viewBox: '0 0 24 24', 'aria-hidden': 'true' },
+    const IconUsage = () => h('svg', { className: 'dshUsageIcon', width: 16, height: 16, viewBox: '0 0 24 24', 'aria-hidden': 'true' },
       h('g', stroke, h('path', { d: 'M5 19.5v-6.5M12 19.5v-15M19 19.5v-10.5' })));
     const IconClose = () => h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', 'aria-hidden': 'true' },
       h('g', stroke, h('path', { d: 'M6 6l12 12M18 6L6 18' })));
@@ -301,7 +304,9 @@ window.__ModuleLoader__.load({
         h('button', { type: 'button', className: 'dshUsageTrigger', 'aria-label': t('settings'), 'aria-haspopup': 'dialog',
           'aria-expanded': settingsOpen === true, 'aria-keyshortcuts': settingsShortcut?.aria, title: wide ? undefined : t('settings'), onClick: () => openSettings() },
           h(IconSettings), wide && h('span', { className: 'dshUsageLabel' }, t('settings')),
-          wide && settingsShortcut?.keys?.length > 0 && h('span', { className: 'dshUsageShortcut', 'aria-hidden': 'true' }, settingsShortcut.keys.join('+'))),
+          // The shell's `keys` interleaves literal '+' separator entries on Windows/web (each renders as
+          // its own key badge in the official Tooltip); `aria` is the clean chord string, so prefer it.
+          wide && settingsShortcut?.keys?.length > 0 && h('span', { className: 'dshUsageShortcut', 'aria-hidden': 'true' }, settingsShortcut.aria ?? settingsShortcut.keys.filter(key => key !== '+').join('+'))),
         usageOpen && h(UsageDialog, { t, onClose: () => setUsageOpen(false) }));
     }
 
