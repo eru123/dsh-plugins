@@ -13,7 +13,9 @@ const args = process.argv.slice(2)
 const maxWords = Number(args[args.indexOf('--max-words') + 1] ?? 25) || 25
 const paths = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--max-words')
 const files = paths.length ? paths : execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean)
-const excluded = /(style\.md|SKILL\.md|audit-style\.mjs|pnpm-lock\.yaml|package\.lock|\.gitignore)$/
+// Rule files that quote the banned items as examples, and lockfiles, are never audited. A skill file
+// that merely shares the name SKILL.md is prose and IS audited.
+const excluded = /(^|\/)(style\.md|audit-style\.mjs|pnpm-lock\.yaml|package-lock\.json|\.gitignore)$|^user-writing-style\/SKILL\.md$/
 const prose = /\.(md|txt|markdown)$/i
 const text = /\.(md|txt|markdown|js|mjs|ts|tsx|jsx|yml|yaml|json|css|html|sh)$/i
 // A line that contains "style-audit-ignore-next-block" (a YAML comment, say) skips the block that
@@ -46,7 +48,12 @@ for (const file of files) {
     // A numeric range such as "52–55%" keeps its en dash: the rule targets dashes used as punctuation.
     if (/[—→]|(?<![\d])–(?!\d)/u.test(proseOnly)) hits.push(`${at}  dash/arrow     ${line.trim().slice(0, 100)}`)
     if (/\b(etc\.|several|and so on)\b/i.test(line)) hits.push(`${at}  vague word     ${line.trim().slice(0, 100)}`)
-    if (prose.test(file) && !line.trim().startsWith('#') && /\bwhich\b/i.test(stripCode(line)) && !/\bwhich\s+[A-Za-z0-9_-]+$/i.test(line.trim())) hits.push(`${at}  which          ${line.trim().slice(0, 100)}`)
+    // "which" as a relative clause ("the file, which I edited") is the target. A question or
+    // determiner ("say which identity", "which account a token belongs to") is allowed: there the next
+    // word is a noun-like token that the clause continues from, so require a comma before it, or a
+    // following auxiliary/verb, to count it as a clause.
+        const whichClause = /,\s*which\b|\bwhich\s+(?!of\b|one\b|identity\b|account\b|file\b|files\b|method\b|session\b|model\b|version\b|path\b|tool\b|preset\b|plugin\b|repo\b|branch\b|key\b|token\b|user\b|handle\b|row\b|entry\b|option\b|value\b|command\b|dir(?:ectory)?\b|name\b|id\b|line\b|lines\b|part\b|side\b|end\b|ones\b|kind\b|type\b|way\b|is\b|are\b|was\b|were\b|has\b|have\b|had\b)\w+/i.test(stripCode(line))
+    if (prose.test(file) && !line.trim().startsWith('#') && whichClause) hits.push(`${at}  which          ${line.trim().slice(0, 100)}`)
   })
   if (prose.test(file)) {
     // One line at a time: a list item or table row is its own unit, so items never glue into fake sentences.
