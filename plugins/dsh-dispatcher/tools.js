@@ -19,7 +19,8 @@ import { MODES } from './index.js'
 
 // The ready-made mention string the model copies verbatim. The Host's own formatter builds it, so
 // the encoding always matches what the transcript chip and the Host parser expect.
-const mentionOf = (sessionId, title) => formatSessionReferenceMention({ sessionId, label: title?.trim() || sessionId })
+const titleText = (title) => (typeof title === 'string' ? title : title?.title) ?? ''
+const mentionOf = (sessionId, title) => formatSessionReferenceMention({ sessionId, label: titleText(title).trim() || sessionId })
 
 export const name = 'tool-dispatch'
 export const inject = ['tools', 'dispatcher', 'sessionController', 'sessionQuery', 'subagents', 'agents', 'llm', 'workspaceRegistry', 'sessionTitle', 'sessions']
@@ -156,7 +157,7 @@ export function apply(ctx) {
           }
           const max = Math.min(Math.max(Math.trunc(args.max_messages ?? 6), 1), 30)
           const titleSnapshot = await ctx.sessionQuery.readTitle(args.session_id, exec.signal)
-          const title = titleSnapshot?.title ?? null
+          const title = titleSnapshot?.title?.title ?? null
           const last = assistants.at(-1)
           return {
             session_id: args.session_id,
