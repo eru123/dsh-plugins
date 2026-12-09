@@ -1,0 +1,16 @@
+# @local/dsh-usage bundle patch.
+#
+# The sidebar's bottom "More" menu (Settings / Feedback / Sign in) is the account
+# launcher contributed by ui-settings-account. Removing the two account rows takes
+# the whole launcher with it (it owns the Feedback "contact us" item and the
+# Sign in item), so this patch disables it — and the notifications badge that only
+# renders for a signed-in account — and lets the Usage plugin take over the
+# single `settings.launcher` seat with two rows: Settings and Usage.
+- id: ui-settings-account
+  disabled: true
+- id: ui-account-notifications
+  disabled: true
+
+- insert:
+    - id: dsh-usage
+      name: '@local/dsh-usage'

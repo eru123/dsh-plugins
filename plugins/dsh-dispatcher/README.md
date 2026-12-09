@@ -1,0 +1,47 @@
+# @local/dsh-dispatcher
+
+A **Dispatcher**: a dedicated, permanent chat session that plans with you and routes each task to
+the right place — an **existing** session with reusable context, a **new** session you'll keep
+working in, or a **ghost** session (sub-agent style: runs, reports back, disposed, never listed).
+
+## What you get
+
+| Surface | Behaviour |
+|---|---|
+| Sidebar | A **Dispatcher** row directly below *Automation tasks*. Clicking opens the Dispatcher conversation (created on first use). |
+| Settings → Dispatcher | Planning model, task-mode → model routes (smart / fast / instant / coding / writing / analysis / research / review), *Open Dispatcher*, *Clear / start fresh*. |
+| Dispatcher chat | Converses and plans; dispatches through `list_sessions`, `read_session`, `dispatch_task`. |
+| Ghost tasks | Run as subagent children of the Dispatcher (`delivery: 'parent'`); the result arrives in the Dispatcher chat as a settlement notice; the child is disposed afterwards. It is hidden from the sidebar (`origin: 'subagent'`). |
+
+Routing heuristics live in the preset persona (`cordis.patch.yml`). Model routing: an explicit
+`provider`+`model` in the chat beats the configured `mode`, which beats the receiving session's
+default — the persona instructs the model to follow explicit user instructions over both.
+
+## Files
+
+- `index.js`   – Host: `ctx.dispatcher` service (settings schema, archive guard, planning-model sync). Default-exported `Service`.
+- `tools.js`   – Host: the three model-facing tools. Mounted inside the `dispatcher` preset.
+- `client.js`  – Browser: sidebar row, redirect panel, Settings tab. Hand-authored Client Modules format.
+- `cordis.patch.yml` – inserts the `dispatcher` Host row and the `preset-dispatcher` declaration (a copy of the shipped `standard` roster + persona + tools).
+- `node_modules` – symlink to the DSH installation's `node_modules` so Host-side `@deepseek-ai/*` imports resolve to the **same** package instances (required; a second copy would break service identity).
+
+## How the pieces fit
+
+- **Session pointer**: the browser writes `currentSessionId` into the `dispatcher` settings namespace when it creates or rotates the session. The Host reads it live.
+- **Non-deletable**: DSH has no session delete; the Host also refuses *archiving* the current Dispatcher session via the `workspace/session-activity` waterfall.
+- **Clear / start fresh**: sessions are append-only, so "clear" mints a fresh Dispatcher session, repoints `currentSessionId` **first** (which releases the archive guard), archives the old conversation, and opens the new one.
+- **Planning model**: applied to the Dispatcher agent on `agent/created` and whenever the settings document changes, via `agent.model.select()` — deliberately not `session.selectModel`, which would also rewrite the deployment default for every new session.
+- **Ghost gap (known)**: ghost children are hidden from the sidebar but their JSONL logs persist on disk (DSH persistence has no delete) and they appear in the Dispatcher session's subagent lineage menu. Invisible in normal use; not zero-footprint.
+
+## Reinstall / upgrade
+
+The bundle is upgrade-safe (no core patches). If the DSH installation moves, re-point the
+`node_modules` symlink. Settings persist in the profile patch under the `dispatcher` namespace.
+
+## Test
+
+1. Hard-refresh the Web GUI. Sidebar: **Dispatcher** below *Automation tasks*.
+2. Click it → the Dispatcher session is created and opened (title "Dispatcher").
+3. Ask it to plan something and dispatch: e.g. *"Plan a login rate limiter for /apps/sphere and run a quick ghost review of the auth module first."*
+4. Settings → Dispatcher: map **smart** and **fast** to models, set a planning model, Save. Dispatch again and watch the receiving session's model.
+5. *Clear / start fresh*: the old conversation is archived, a fresh Dispatcher opens.

@@ -1,0 +1,22 @@
+{
+  "name": "@local/dsh-usage",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Replaces the sidebar account menu (Feedback / Sign in) with Settings and Usage rows; Usage opens a Host-wide token usage report covering live, archived, and deleted sessions.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-locale", "@deepseek-ai/dsh-client-ui-settings-general"]
+    }
+  }
+}

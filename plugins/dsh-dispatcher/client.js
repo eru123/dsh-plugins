@@ -1,0 +1,450 @@
+/**
+ * @local/dsh-dispatcher — browser half (hand-authored Client Modules lazy-CJS format).
+ *
+ *   sidebar.panellist  – a "Dispatcher" row directly below "Automation tasks" (order 11 vs 10).
+ *   main               – a `dispatcher` panel that immediately opens the Dispatcher session
+ *                        (creating it on first use), so the row behaves like a chat launcher.
+ *   settings.section   – a "Dispatcher" tab: planning model, task-mode -> model routes,
+ *                        plus "Open Dispatcher" and "Clear / start fresh".
+ *
+ * Persistence: the Host plugin's `dispatcher` settings namespace (ctx.configForms). The browser
+ * writes `currentSessionId` when it creates or rotates the Dispatcher session; the Host reads it
+ * for the archive guard and the planning model.
+ */
+window.__ModuleLoader__.load({
+  id: '@local/dsh-dispatcher',
+  factory(require) {
+    const React = require('react')
+    const { jsx, jsxs } = require('react/jsx-runtime')
+    const { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } = React
+    // Shared icon glyph (same source every shipped sidebar row uses), so sizing and stroke match the row.
+    const { IconBranchOutlineRegular } = require('@deepseek-ai/dsh-client-ui-primitives')
+
+    const NS = 'settings.dispatcher'
+    const SETTINGS_NS = 'dispatcher'
+    const PANEL_ID = 'dispatcher'
+    const PRESET_ID = 'dispatcher'
+    const DEFAULT_SESSION_ID = 'session-dispatcher'
+
+    /** Task modes the user maps to models. Ids match the Host plugin's MODES; labels live in the locale dicts. */
+    const MODES = ['smart', 'fast', 'instant', 'coding', 'writing', 'analysis', 'research', 'review']
+
+    const en = {
+      panel: 'Dispatcher',
+      nav: 'Dispatcher',
+      title: 'Dispatcher',
+      description: 'A dedicated conversation that plans with you and hands tasks to existing sessions, new sessions, or disposable ghost sessions.',
+      session: 'Dispatcher session',
+      sessionHint: 'The Dispatcher conversation is permanent. Clearing starts a fresh one and archives the previous.',
+      notCreated: 'Not created yet. It is created the first time you open it.',
+      open: 'Open Dispatcher',
+      clear: 'Clear / start fresh',
+      clearConfirm: 'Click again to confirm',
+      clearing: 'Starting a fresh Dispatcher…',
+      planning: 'Planning model',
+      planningHint: 'The model the Dispatcher itself uses to plan and converse. Unset keeps the session default.',
+      modes: 'Task modes',
+      modesHint: 'When the Dispatcher dispatches a task it picks one of these modes for the receiving session. Leave a mode unset to use that session\'s default. Explicit instructions in the chat always win.',
+      provider: 'Provider',
+      model: 'Model',
+      effort: 'Reasoning effort',
+      effortDefault: 'Default',
+      unset: 'Not set',
+      save: 'Save',
+      saved: 'Saved',
+      saveFailed: 'Saving failed',
+      dirty: 'Unsaved changes',
+      loading: 'Loading…',
+      unavailable: 'Dispatcher settings are unavailable on this Host.',
+      noModels: 'No models are available.',
+      'mode.smart': 'Smart',
+      'mode.fast': 'Fast',
+      'mode.instant': 'Instant',
+      'mode.coding': 'Coding',
+      'mode.writing': 'Writing',
+      'mode.analysis': 'Analysis',
+      'mode.research': 'Research',
+      'mode.review': 'Review',
+      'hint.smart': 'Deep reasoning for architecture, tricky debugging, or ambiguous requirements.',
+      'hint.fast': 'Everyday coding where speed matters more than depth.',
+      'hint.instant': 'Trivial one-liners: renames, small edits, quick answers.',
+      'hint.coding': 'Feature work and refactors inside an existing codebase.',
+      'hint.writing': 'Docs, commit messages, PR descriptions, prose.',
+      'hint.analysis': 'Code review, audits, investigation, research reports.',
+      'hint.research': 'Open-ended exploration and documentation or web lookups.',
+      'hint.review': 'Reviewing diffs and PRs with a careful, critical eye.',
+    }
+
+    const zh = {
+      panel: '调度器',
+      nav: '调度器',
+      title: '调度器',
+      description: '一个专用对话：与你一起规划，并把任务分派到已有会话、新会话或一次性的幽灵会话。',
+      session: '调度器会话',
+      sessionHint: '调度器对话是永久保留的。清空会开启一个新对话并归档旧的。',
+      notCreated: '尚未创建，首次打开时自动创建。',
+      open: '打开调度器',
+      clear: '清空 / 重新开始',
+      clearConfirm: '再次点击以确认',
+      clearing: '正在开启新的调度器…',
+      planning: '规划模型',
+      planningHint: '调度器自身用于规划和对话的模型。留空则使用会话默认模型。',
+      modes: '任务模式',
+      modesHint: '调度器分派任务时为接收会话选择一种模式。留空则使用该会话的默认模型。聊天中的明确指令始终优先。',
+      provider: '提供方',
+      model: '模型',
+      effort: '推理强度',
+      effortDefault: '默认',
+      unset: '未设置',
+      save: '保存',
+      saved: '已保存',
+      saveFailed: '保存失败',
+      dirty: '有未保存的更改',
+      loading: '加载中…',
+      unavailable: '此 Host 上无法使用调度器设置。',
+      noModels: '没有可用的模型。',
+      'mode.smart': '智能',
+      'mode.fast': '快速',
+      'mode.instant': '即时',
+      'mode.coding': '编码',
+      'mode.writing': '写作',
+      'mode.analysis': '分析',
+      'mode.research': '研究',
+      'mode.review': '审查',
+      'hint.smart': '架构设计、棘手调试或需求模糊时的深度推理。',
+      'hint.fast': '日常编码，速度优先于深度。',
+      'hint.instant': '琐碎的一行任务：重命名、小改动、快速问答。',
+      'hint.coding': '在现有代码库中实现功能与重构。',
+      'hint.writing': '文档、提交信息、PR 描述、文字内容。',
+      'hint.analysis': '代码审查、审计、调研、研究报告。',
+      'hint.research': '开放式探索以及文档或网络检索。',
+      'hint.review': '以严谨批判的眼光审查差异与 PR。',
+    }
+
+    // ---- styles (injected once; class names are prefixed to avoid collisions) ----
+    const CSS = `
+.dshdp-section{box-sizing:border-box;display:flex;flex-direction:column;gap:18px;padding:4px 2px 24px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px}
+.dshdp-section h3{margin:0;font-size:15px;line-height:22px;font-weight:600}
+.dshdp-lead{margin:0;color:var(--dsw-alias-label-secondary);max-width:70ch}
+.dshdp-block{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md,10px)}
+.dshdp-blockHead{display:flex;flex-direction:column;gap:2px}
+.dshdp-blockHead strong{font-weight:600}
+.dshdp-hint{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
+.dshdp-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(140px,1fr) minmax(160px,1.4fr) minmax(110px,.8fr);gap:8px;align-items:center}
+.dshdp-rowHead{display:flex;flex-direction:column;gap:1px;min-width:0}
+.dshdp-rowHead strong{font-weight:600}
+.dshdp-rowHead span{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:16px}
+.dshdp-select{box-sizing:border-box;width:100%;min-width:0;height:30px;padding:0 28px 0 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-base,var(--dsw-alias-bg-input,transparent));color:inherit;font:inherit;font-size:12px;appearance:auto}
+.dshdp-select:disabled{opacity:.55;cursor:not-allowed}
+.dshdp-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dshdp-btn{height:30px;padding:0 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+.dshdp-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
+.dshdp-btn:disabled{opacity:.5;cursor:not-allowed}
+.dshdp-btn[data-primary]{background:var(--dsw-alias-interactive-bg-primary,var(--dsw-alias-interactive-bg-hover));border-color:transparent}
+.dshdp-btn[data-danger]{color:var(--dsw-alias-label-critical,var(--dsw-alias-label-primary))}
+.dshdp-status{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px;word-break:break-all}
+.dshdp-flash{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.dshdp-message{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px}
+.dshdp-panelHint{padding:24px;color:var(--dsw-alias-label-tertiary);font-size:13px}
+`
+    const CSS_ID = '@local/dsh-dispatcher/styles'
+    if (typeof document !== 'undefined' && document.querySelector(`style[data-plugin-css=${JSON.stringify(CSS_ID)}]`) === null) {
+      const tag = document.createElement('style')
+      tag.dataset.plugin = '@local/dsh-dispatcher'
+      tag.dataset.pluginCss = CSS_ID
+      tag.textContent = CSS
+      document.head.appendChild(tag)
+    }
+
+    /** Dispatcher glyph for the sidebar row and the Settings nav row; the host owns size and active state. */
+    function DispatcherIcon({ size = 16 }) {
+      return jsx(IconBranchOutlineRegular, { size })
+    }
+
+    /** `main` panel occupant: opens the Dispatcher conversation as soon as it mounts. */
+    function DispatcherRedirect({ open, t }) {
+      const [failed, setFailed] = useState(false)
+      useLayoutEffect(() => {
+        let alive = true
+        open().catch((error) => {
+          console.error('[dispatcher] open failed:', error)
+          if (alive) setFailed(true)
+        })
+        return () => { alive = false }
+      }, [open])
+      if (!failed) return null
+      return jsx('p', { className: 'dshdp-panelHint' }, t('unavailable'))
+    }
+
+    /** Provider + model (+ effort) selects for one route; `value` is {provider, model, reasoningEffort?} | null. */
+    function RouteSelect({ id, catalog, value, disabled, onChange, t }) {
+      const groups = catalog.groups
+      const provider = value?.provider ?? ''
+      const model = value?.model ?? ''
+      const group = groups.find(g => g.id === provider)
+      const efforts = group?.models.find(m => m.id === model)?.reasoning?.efforts ?? []
+      const setProvider = (next) => {
+        const g = groups.find(x => x.id === next)
+        const first = g?.models[0]
+        onChange(next === '' || !g || !first ? null : { provider: next, model: first.id })
+      }
+      const setModel = (next) => {
+        if (next === '') { onChange(provider === '' ? null : { provider, model: '' }); return }
+        onChange({ provider, model: next })
+      }
+      const setEffort = (next) => {
+        const base = { provider, model }
+        onChange(next === '' ? base : { ...base, reasoningEffort: next })
+      }
+      return jsxs(React.Fragment, { children: [
+        jsx('select', { className: 'dshdp-select', 'aria-label': t('provider'), value: provider, disabled, onChange: e => setProvider(e.target.value) },
+          jsx('option', { value: '' }, t('unset')),
+          groups.map(g => jsx('option', { key: g.id, value: g.id }, g.name))),
+        jsx('select', { className: 'dshdp-select', 'aria-label': t('model'), value: model, disabled: disabled || group === undefined, onChange: e => setModel(e.target.value) },
+          jsx('option', { value: '' }, group === undefined ? '—' : t('unset')),
+          (group?.models ?? []).map(m => jsx('option', { key: m.id, value: m.id }, m.name))),
+        jsx('select', { className: 'dshdp-select', 'aria-label': t('effort'), value: value?.reasoningEffort ?? '', disabled: disabled || model === '' || efforts.length === 0, onChange: e => setEffort(e.target.value) },
+          jsx('option', { value: '' }, t('effortDefault')),
+          efforts.map(e => jsx('option', { key: e.id, value: e.id }, e.name))),
+      ] })
+    }
+
+    /** Settings > Dispatcher. */
+    function DispatcherSection({ t, close, form, catalog, actions }) {
+      const snapshot = React.useSyncExternalStore(fn => form.subscribe(fn), () => form.getSnapshot())
+      const ready = snapshot.status === 'ready' && snapshot.value !== undefined
+      const value = snapshot.value ?? {}
+
+      // Draft: seeded from the document once ready; edited locally until saved.
+      const [draft, setDraft] = useState(null)
+      const [seededRev, setSeededRev] = useState(null)
+      useEffect(() => {
+        if (!ready) return
+        if (draft !== null && seededRev === snapshot.revision) return
+        setDraft({
+          planning: value.planningProvider && value.planningModel
+            ? { provider: value.planningProvider, model: value.planningModel, ...(value.planningEffort ? { reasoningEffort: value.planningEffort } : {}) }
+            : null,
+          modes: Object.fromEntries((value.modes ?? []).filter(m => m.provider && m.model).map(m => [m.id, { provider: m.provider, model: m.model, ...(m.reasoningEffort ? { reasoningEffort: m.reasoningEffort } : {}) }])),
+        })
+        setSeededRev(snapshot.revision)
+      }, [ready, snapshot.revision])
+      useEffect(() => { if (!ready) { setDraft(null); setSeededRev(null) } }, [ready])
+
+      const [busy, setBusy] = useState(null) // null | 'open' | 'clear' | 'save'
+      const [flash, setFlash] = useState(null)
+      const [confirmClear, setConfirmClear] = useState(false)
+      useEffect(() => {
+        if (flash === null) return
+        const timer = setTimeout(() => setFlash(null), 2500)
+        return () => clearTimeout(timer)
+      }, [flash])
+
+      const dirty = useMemo(() => {
+        if (!ready || draft === null) return false
+        const current = {
+          planning: value.planningProvider && value.planningModel
+            ? { provider: value.planningProvider, model: value.planningModel, reasoningEffort: value.planningEffort || undefined }
+            : null,
+          modes: Object.fromEntries((value.modes ?? []).filter(m => m.provider && m.model).map(m => [m.id, { provider: m.provider, model: m.model, reasoningEffort: m.reasoningEffort || undefined }])),
+        }
+        return JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(current))
+      }, [ready, draft, value])
+
+      const save = useCallback(async () => {
+        if (draft === null) return
+        setBusy('save')
+        try {
+          const planning = draft.planning
+          const modes = Object.entries(draft.modes).map(([id, route]) => ({ id, provider: route.provider, model: route.model, ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}) }))
+          const ok = await form.mutate([
+            { op: 'set', path: ['planningProvider'], value: planning?.provider ?? '' },
+            { op: 'set', path: ['planningModel'], value: planning?.model ?? '' },
+            { op: 'set', path: ['planningEffort'], value: planning?.reasoningEffort ?? '' },
+            { op: 'set', path: ['modes'], value: modes },
+          ], snapshot.revision)
+          setFlash(ok ? 'saved' : 'saveFailed')
+        } catch (error) {
+          console.error('[dispatcher] save failed:', error)
+          setFlash('saveFailed')
+        } finally {
+          setBusy(null)
+        }
+      }, [draft, form, snapshot.revision])
+
+      if (snapshot.status === 'loading') return jsx('p', { className: 'dshdp-message' }, t('loading'))
+      if (!ready) return jsx('p', { className: 'dshdp-message' }, t('unavailable'))
+
+      const currentSession = value.currentSessionId || ''
+      const writable = snapshot.writable !== false
+
+      return jsxs('section', { className: 'dshdp-section', children: [
+        jsx('h3', null, t('title')),
+        jsx('p', { className: 'dshdp-lead' }, t('description')),
+
+        jsxs('div', { className: 'dshdp-block', children: [
+          jsxs('div', { className: 'dshdp-blockHead', children: [
+            jsx('strong', null, t('session')),
+            jsx('p', { className: 'dshdp-hint' }, t('sessionHint')),
+          ] }),
+          jsx('p', { className: 'dshdp-status' }, currentSession === '' ? t('notCreated') : `${t('session')}: ${currentSession}`),
+          jsxs('div', { className: 'dshdp-actions', children: [
+            jsx('button', {
+              type: 'button', className: 'dshdp-btn', 'data-primary': true, disabled: busy !== null,
+              onClick: () => {
+                setBusy('open')
+                actions.open().catch(e => console.error('[dispatcher] open failed:', e)).finally(() => setBusy(null))
+              },
+            }, busy === 'open' ? t('loading') : t('open')),
+            jsx('button', {
+              type: 'button', className: 'dshdp-btn', 'data-danger': confirmClear ? 'true' : undefined, disabled: busy !== null,
+              onClick: async () => {
+                if (!confirmClear) { setConfirmClear(true); setTimeout(() => setConfirmClear(false), 4000); return }
+                setConfirmClear(false); setBusy('clear')
+                try { await actions.clear(); setFlash('saved') } catch (error) { console.error('[dispatcher] clear failed:', error); setFlash('saveFailed') } finally { setBusy(null) }
+              },
+            }, busy === 'clear' ? t('clearing') : confirmClear ? t('clearConfirm') : t('clear')),
+          ] }),
+        ] }),
+
+        jsxs('div', { className: 'dshdp-block', children: [
+          jsxs('div', { className: 'dshdp-blockHead', children: [
+            jsx('strong', null, t('planning')),
+            jsx('p', { className: 'dshdp-hint' }, t('planningHint')),
+          ] }),
+          draft === null ? jsx('p', { className: 'dshdp-message' }, t('loading')) : jsx(RouteSelect, { id: 'planning', catalog, value: draft.planning, disabled: !writable || busy !== null, onChange: next => setDraft(d => ({ ...d, planning: next })), t }),
+        ] }),
+
+        jsxs('div', { className: 'dshdp-block', children: [
+          jsxs('div', { className: 'dshdp-blockHead', children: [
+            jsx('strong', null, t('modes')),
+            jsx('p', { className: 'dshdp-hint' }, t('modesHint')),
+          ] }),
+          catalog.loaded && catalog.groups.length === 0 ? jsx('p', { className: 'dshdp-message' }, t('noModels')) : null,
+          ...MODES.map(mode => jsxs('div', { className: 'dshdp-row', key: mode, children: [
+            jsxs('div', { className: 'dshdp-rowHead', children: [
+              jsx('strong', null, t(`mode.${mode}`)),
+              jsx('span', null, t(`hint.${mode}`)),
+            ] }),
+            draft === null ? null : jsx(RouteSelect, { id: `mode-${mode}`, catalog, value: draft.modes[mode] ?? null, disabled: !writable || busy !== null, onChange: next => setDraft(d => ({ ...d, modes: { ...d.modes, [mode]: next } })), t }),
+          ] })),
+        ] }),
+
+        jsxs('div', { className: 'dshdp-actions', children: [
+          jsx('button', { type: 'button', className: 'dshdp-btn', 'data-primary': true, disabled: busy !== null || !dirty || !writable, onClick: save }, t('save')),
+          dirty && busy === null ? jsx('span', { className: 'dshdp-flash' }, t('dirty')) : null,
+          flash === 'saved' ? jsx('span', { className: 'dshdp-flash', role: 'status' }, t('saved')) : null,
+          flash === 'saveFailed' ? jsx('span', { className: 'dshdp-flash', role: 'alert' }, t('saveFailed')) : null,
+        ] }),
+      ] })
+    }
+
+    function normalize(draft) {
+      const modes = {}
+      for (const [id, route] of Object.entries(draft.modes)) {
+        if (route && route.provider && route.model) modes[id] = { provider: route.provider, model: route.model, ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}) }
+      }
+      return {
+        planning: draft.planning && draft.planning.provider && draft.planning.model
+          ? { provider: draft.planning.provider, model: draft.planning.model, ...(draft.planning.reasoningEffort ? { reasoningEffort: draft.planning.reasoningEffort } : {}) }
+          : null,
+        modes,
+      }
+    }
+
+    return {
+      inject: ['slots', 'locale', 'remote', 'remote.session', 'sessions', 'uiWorkspace', 'configForms'],
+      apply(ctx) {
+        ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'dispatcher: dictionaries')
+        const t = ctx.locale.bind(NS)
+        const form = ctx.configForms.get(SETTINGS_NS)
+
+        // ---- Dispatcher session lifecycle (browser-owned pointer in settings) ----
+        const createDispatcherSession = async (id) => {
+          const sessionId = await ctx.sessions.create({ sessionId: id, agentPreset: PRESET_ID })
+          try {
+            await ctx.sessions.using(sessionId, { source: 'dispatcher' }, ref => ref.binding.session.rename(t('title')))
+          } catch (error) {
+            // A title failure must not block the session; the sidebar will derive one.
+            console.warn('[dispatcher] could not title the session:', error)
+          }
+          return sessionId
+        }
+        const openDispatcher = async () => {
+          const current = form.getSnapshot().value?.currentSessionId
+          let sessionId = current
+          if (!sessionId) {
+            sessionId = await createDispatcherSession(DEFAULT_SESSION_ID)
+            await form.set('currentSessionId', sessionId)
+          }
+          ctx.uiWorkspace.openSession(sessionId)
+          return sessionId
+        }
+        const clearDispatcher = async () => {
+          const previous = form.getSnapshot().value?.currentSessionId
+          const sessionId = await createDispatcherSession(`${DEFAULT_SESSION_ID}-${Date.now().toString(36)}`)
+          // Repoint first: the Host's archive guard protects only the current Dispatcher session.
+          await form.set('currentSessionId', sessionId)
+          if (previous && previous !== sessionId) {
+            try { await ctx.uiWorkspace.archiveSession(previous) } catch (error) { console.warn('[dispatcher] could not archive the previous conversation:', error) }
+          }
+          ctx.uiWorkspace.openSession(sessionId)
+          return sessionId
+        }
+
+        // ---- model catalog (own fetch; refreshed on the forwarded LLM/settings events) ----
+        const loadCatalog = async () => {
+          const response = await ctx.remote.session.modelCatalog()
+          if (!response.ok) throw new Error(`modelCatalog failed: ${response.error.code}`)
+          return { groups: response.value.groups ?? [], loaded: true }
+        }
+
+        // ---- sidebar row (directly below Automation tasks: order 10 -> 11) + redirect panel ----
+        ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist', id: PANEL_ID, order: 11, locale: NS, label: () => t('panel'),
+        }, DispatcherIcon))
+        ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main', key: PANEL_ID, locale: NS,
+          inject: () => ({ open: openDispatcher, t }),
+        }, DispatcherRedirect))
+
+        // ---- settings tab ----
+        ctx.effect(() => ctx.configForms.whileServed([SETTINGS_NS], () => {
+          let catalog = { groups: [], loaded: false, rev: 0 }
+          const listeners = new Set()
+          const refresh = () => {
+            loadCatalog().then((next) => { catalog = { ...next, rev: catalog.rev + 1 }; for (const l of listeners) l() }).catch((error) => console.warn('[dispatcher] model catalog:', error))
+          }
+          refresh()
+          const offs = [
+            ctx.remote.$on && ctx.remote.$on('llm/adapters-updated', refresh),
+            ctx.remote.$on && ctx.remote.$on('llm/models-updated', refresh),
+            ctx.remote.$on && ctx.remote.$on('settings/document-updated', refresh),
+          ]
+          ctx.slots.inject('settings.section', () => ctx.slots.register({
+            name: 'settings.section', id: 'dispatcher', order: 12, locale: NS, label: () => t('nav'),
+            inject: () => ({
+              form,
+              catalog: {
+                get groups() { return catalog.groups },
+                get loaded() { return catalog.loaded },
+                subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) },
+                getRevision: () => catalog.rev,
+              },
+              actions: { open: openDispatcher, clear: clearDispatcher },
+            }),
+          }, function DispatcherSectionProxy(props) {
+            // Re-render whenever the catalog refreshes.
+            React.useSyncExternalStore(fn => props.catalog.subscribe(fn), props.catalog.getRevision)
+            return jsx(DispatcherSection, { ...props, catalog: { groups: props.catalog.groups, loaded: props.catalog.loaded } })
+          }))
+          // Nav-row glyph (otherwise the shell draws its generic settings gear for unknown section ids).
+          ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+            name: 'settings.section.icon', id: 'dispatcher',
+          }, DispatcherIcon))
+          return () => { for (const off of offs) { if (typeof off === 'function') off() } }
+        }), 'dispatcher: settings page')
+      },
+    }
+  },
+})

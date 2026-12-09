@@ -1,0 +1,5 @@
+# Root-level row: client-UI rows (ui-input-trigger, ui-skill, ...) live here too,
+# so the browser plugin can inject `inputTriggers` from the root context.
+- insert:
+    - id: skill-mention
+      name: '@local/dsh-skill-mention'

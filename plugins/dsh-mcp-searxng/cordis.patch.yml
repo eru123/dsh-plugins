@@ -1,0 +1,10 @@
+- insert:
+    - id: mcp-searxng
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: searxng
+        transport: stdio
+        command: /usr/local/node-26/bin/mcp-searxng
+        env:
+          SEARXNG_URL: https://searxng.skiddph.com
+        failOnStartupError: true
