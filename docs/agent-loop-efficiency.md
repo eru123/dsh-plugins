@@ -39,9 +39,10 @@ Conclusions:
    model just rarely emits more than one call (1.16 per step).
 3. **Nothing tells the model to batch.** Neither the system prompt nor any shipped tool description
    mentions running independent calls together. Claude Code and Codex both instruct it explicitly.
-4. **No shipped tool opts into parallel execution.** `isConcurrencySafe` is unset on every shipped
-   tool, and the scheduler is fail-closed, so a batched step still runs its calls serially (fewer
-   requests, no latency gain).
+4. **Read-only tools already run in parallel.** 23 `isConcurrencySafe` declarations cover 24 shipped
+   tool names (`read`, `read_image`, `glob`, `grep`, `web_fetch`, `web_search`, the MCP/list/trace
+   tools); the scheduler is fail-closed, so everything else (bash, edits, writes) is an exclusive
+   barrier. (Corrected: an earlier draft of this note grepped only each package's index.ts.)
 5. **Context is allowed to balloon.** Compaction triggers at `min(W × 0.8, W − output − 65K)`: for the
    1M-context model that is ~800K tokens. The tool-result pruner only trims results over 8192 chars,
    and only once compaction pressure qualifies. Hence ~380K cached tokens per request.
@@ -91,6 +92,24 @@ as halving the request count, and it applies to *every* workload. Two settings t
    care for cache invalidation.
 
 Each compaction is itself one model request and a cache miss, so the threshold should not be too low.
+
+## A/B result (one run each, same task, same model, same workspace)
+
+Read-only investigation of DSH's tool scheduling, five questions, report to a file. Treatment adds
+the batching instruction to `/apps/AGENTS.md`.
+
+| | Control | Treatment | Δ |
+|---|---|---|---|
+| Requests | 24 | 21 | −12.5% |
+| Tool calls per step | 2.00 | 2.70 | +35% |
+| Steps that batched | 39% | 75% | — |
+| Input tokens (cached + uncached) | 748K | 653K | −12.7% |
+| Tool calls made | 46 | 54 | +17% |
+| Report coverage | 5/5, 23 concurrency-safe tools found | 5/5, same 23 found | parity |
+
+The instruction changes behaviour and the bill follows; the gain is smaller than the Codex benchmark
+because the model already batched 39% of steps on this read-heavy task. n = 1 per arm: treat the
+magnitude as indicative, the direction as solid.
 
 ## Validation plan (measure before implementing)
 
