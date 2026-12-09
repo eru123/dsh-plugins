@@ -50,12 +50,14 @@ window.__ModuleLoader__.load({
       effort: 'Reasoning effort',
       effortDefault: 'Default',
       unset: 'Not set',
+      retry: 'Try again',
+      retryHint: 'If this keeps failing, toggle the Dispatcher bundle off and on in Plugins, then retry.',
       save: 'Save',
       saved: 'Saved',
       saveFailed: 'Saving failed',
       dirty: 'Unsaved changes',
       loading: 'Loading…',
-      unavailable: 'Dispatcher settings are unavailable on this Host.',
+      unavailable: 'The Dispatcher could not open.',
       noModels: 'No models are available.',
       workdir: 'Default working directory',
       workdirHint: 'Where dispatched tasks run when the Dispatcher does not name a directory for them, and where the Dispatcher session itself lives. It picks a project per task; you set the fallback here.',
@@ -98,12 +100,14 @@ window.__ModuleLoader__.load({
       effort: '推理强度',
       effortDefault: '默认',
       unset: '未设置',
+      retry: '重试',
+      retryHint: '如果持续失败，请在插件页将 Dispatcher 捆绑包关闭再开启，然后重试。',
       save: '保存',
       saved: '已保存',
       saveFailed: '保存失败',
       dirty: '有未保存的更改',
       loading: '加载中…',
-      unavailable: '此 Host 上无法使用调度器设置。',
+      unavailable: '无法打开调度器。',
       noModels: '没有可用的模型。',
       workdir: '默认工作目录',
       workdirHint: '调度器分派任务但未指定目录时的运行位置，也是调度器会话本身所在的目录。它会为每个任务选择项目；这里设置的是兜底值。',
@@ -174,18 +178,24 @@ window.__ModuleLoader__.load({
     /** `main` panel occupant: opens the Dispatcher conversation as soon as it mounts. */
     function DispatcherRedirect({ open, t }) {
       const [error, setError] = useState(null)
+      const [retrying, setRetrying] = useState(0)
       useLayoutEffect(() => {
         let alive = true
+        setError(null)
         open().catch((err) => {
           console.error('[dispatcher] open failed:', err)
           if (alive) setError(err instanceof Error ? err.message : String(err))
         })
         return () => { alive = false }
-      }, [open])
+      }, [open, retrying])
       if (error === null) return null
       return jsxs('div', { className: 'dshdp-panelHint', role: 'alert', children: [
         jsx('p', { children: t('unavailable') }),
         jsx('pre', { className: 'dshdp-status', children: error }),
+        jsxs('div', { className: 'dshdp-actions', children: [
+          jsx('button', { type: 'button', className: 'dshdp-btn', 'data-primary': true, onClick: () => setRetrying(value => value + 1), children: t('retry') }),
+          jsx('span', { className: 'dshdp-hint', children: t('retryHint') }),
+        ] }),
       ] })
     }
 
@@ -543,3 +553,4 @@ window.__ModuleLoader__.load({
     }
   },
 })
+
