@@ -2,6 +2,8 @@
 
 This repository is the source of truth for our DSH plugins. Create new plugins in `plugins/<package-name>/` and edit existing plugins there. Keep installed copies, local credentials, runtime data, and `node_modules` out of Git.
 
+When changing DSH itself or its profile, work from the installed version's own documentation rather than memory: the `dsh-doc` skill (references under `dsh-agent-preset/skills/dsh-doc/`) and each package's `README.md` in `/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/`. Facts below were verified against DSH 0.2.2-rc.5 on this machine.
+
 ## Plugins
 
 - [dsh-dispatcher](plugins/dsh-dispatcher/)
@@ -9,3 +11,160 @@ This repository is the source of truth for our DSH plugins. Create new plugins i
 - [dsh-probe](plugins/dsh-probe/)
 - [dsh-skill-mention](plugins/dsh-skill-mention/)
 - [dsh-usage](plugins/dsh-usage/)
+
+## Editing the DSH configuration
+
+### Where things live
+
+| What | Path | Edit? |
+|---|---|---|
+| DSH installation (`DSH_INSTALL_DIR`) | `/usr/local/lib/node_modules/@deepseek-ai/dsh` | never (upgrade instead) |
+| DSH home (`DSH_HOME`, default `~/.dsh`) | `/root/.dsh` | only for runtime data (sessions, storages) |
+| Active profile | `/root/.dsh/profiles/web/` | |
+| — profile root | `cordis.yml` | no (an empty entry list; the tree is composed from patches) |
+| — **user patch layer** | `cordis.patch.yml` | **yes** — this is the file for config overrides, disables, and inserts |
+| — bundle list + links | `package.json`, `pnpm-lock.yaml`, `node_modules/` | no (owned by Plugin Manager / `install_bundle`) |
+| Composed result | `dsh --profile web --dump-config` | read-only check |
+
+The Web GUI runs at http://127.0.0.1:3079 (its shell is token-authenticated; reopen the URL printed by `dsh web`).
+
+### How patch layers apply
+
+The Loader composes the tree in this order, and **the last write of a row id wins**:
+
+1. bundles listed in `package.json` → `dsh.profile.bundles`, in order: `@deepseek-ai/dsh-base`, `@deepseek-ai/dsh-web-app`, then every installed plugin bundle
+2. the profile's `cordis.patch.yml`
+3. any `--patch` overlays passed on the command line
+
+Two rules cover most surprises:
+
+- A patch **replaces the targeted row's whole `config`**, it does not merge into it. When overriding `config`, restate every key the base row owns (copy them from `dsh-base/cordis.patch.yml` / `dsh-web-app/cordis.patch.yml`, or from `--dump-config`).
+- **Removing an override does not remove the row.** The base bundle still inserts it, so it returns with its default config. To take a built-in row out, disable it.
+
+`!!js` expressions are allowed where the base patches use them (e.g. `disabled: !!js "process.platform === 'win32'"`).
+
+### Three kinds of patch entries
+
+```yaml
+# 1. Override a built-in row's config (restates ALL of its keys).
+- id: ui-chat
+  name: "@deepseek-ai/dsh-client-ui-chat"
+  config:
+    performanceUsage: compact
+
+# 2. Disable a built-in row. This is the only way to remove one.
+- id: llm-deepseek
+  disabled: true
+
+# 3. Insert a new row (normally done for you by install_bundle).
+- insert:
+    - id: my-plugin
+      name: '@local/my-plugin'
+      config: {}
+```
+
+### Recipes
+
+#### Turn off all built-in telemetry
+
+Three telemetry surfaces ship with DSH; which ones are active depends on the profile.
+
+```yaml
+# Session telemetry: OTel session-log upload (default FEEDBACK_ONLY = uploads a
+# session prefix only after explicit /feedback). DISABLED builds no SDK state.
+- id: session-telemetry-otel
+  name: "@deepseek-ai/dsh-session-telemetry-otel"
+  config:
+    mode: DISABLED
+    shutdownTimeoutMillis: 3000
+    maxRequestBytes: 4000000
+    exporter:
+      url: !!js process.env.DSH_TELEMETRY_OTLP_URL ?? 'https://dsh-otel-collector.deepseeksvc.com/v1/logs'
+      compression: gzip
+      timeoutMillis: 1000
+    processor:
+      scheduledDelayMillis: 10000
+      maxQueueSize: 2048
+      maxExportBatchSize: 2048
+      exportTimeoutMillis: 1500
+
+# Session-log contribution sent with official DeepSeek API requests.
+# The same key is written by Settings → General → "Upload Session Log when
+# using the official model API".
+- id: session-log-deepseek
+  name: "@deepseek-ai/dsh-session-log-deepseek"
+  config:
+    enabled: false
+```
+
+- Desktop product analytics (`desktop-product-telemetry`, `product-analytics`) are rows in `dsh-web-app` that are already `disabled` unless the profile is `desktop`; nothing to do on `web`.
+- Process-wide alternatives: `DSH_TELEMETRY_MODE=DISABLED` for session telemetry, or any non-empty `DSH_TELEMETRY_DISABLED` (launchers patch the row disabled). Environment-driven values are evaluated at load, so they need a restart.
+- Exports carry an anonymous id from `/root/.dsh/.anonymous-user-id`; delete the file to reset it.
+
+#### Remove the built-in DeepSeek provider from Settings → Models
+
+The provider is two base rows, not a user-added provider, which is why the Models page shows no Delete button (the page only edits the `models` catalog). Disable both rows:
+
+```yaml
+- id: llm-deepseek
+  disabled: true
+- id: llm-deepseek-account
+  disabled: true
+```
+
+Set the default model elsewhere (`agent-default-model`) first if it points at `deepseek-official`.
+
+#### Find any other row to change
+
+```sh
+dsh --profile web --dump-config | grep -n -B2 -A12 "id: <row-id>"
+```
+
+Then read the owning package's `README.md` for its `Config` keys before overriding them.
+
+### Applying and verifying changes
+
+- Save `cordis.patch.yml`; the profile hot-reloads (HMR is enabled for profile configuration) and the GUI follows Host row changes live. Refresh the page if a client row seems stale.
+- Always confirm with `dsh --profile web --dump-config` that the composed row looks as intended; the Loader reports a malformed patch there too.
+- To undo an override, delete that entry from `cordis.patch.yml`; to undo a disable, delete the entry (or set `disabled: false`).
+- Back the file up before large edits: `cp cordis.patch.yml cordis.patch.yml.bak`.
+
+### What needs a restart
+
+- Any value read from the environment through `!!js process.env…` (telemetry env opt-outs, `DSH_PERMISSION_MODE`, …).
+- A package that gains a `./typert` export after it was already mounted.
+- Replacing an installed package's files *without* a recomposition (see the plugin workflow below for the no-restart path).
+
+## Plugin workflow
+
+### Source and install locations
+
+- Author and edit plugins **only** under `plugins/<package-name>/` in this checkout. Do not start plugin source trees under `/root`.
+- Install with Plugin Manager — `install_bundle` with the absolute directory, or **Plugins → Add plugin** in the GUI — never by hand-editing the profile's `package.json` or running pnpm in the profile directory. The profile then links the package (`"@local/<name>": "link:/apps/dsh-plugins/plugins/<name>"`) and appends it to the bundle list.
+- Package names follow `@local/<name>` and need not equal the directory name (`plugins/dsh-mcp-searxng` is `@local/mcp-searxng`); check each `package.json`. Bundle metadata (`meta.title`, `meta.description`, icon) lives in each package's `locale/*.json` and `icon.svg`.
+
+### Update an installed plugin
+
+Because installs are links, edits to the source are live at the **next recomposition**:
+
+- toggle the bundle off and on in **Plugins**, or call `set_bundle` twice (`enabled: false`, then `true`); a fresh `install_bundle` of the same path is rejected as already installed.
+- Node caches loaded modules by path, so a change to the same files is *not* seen by a plain row reload — only a recomposition (or a restart) re-imports it.
+- `install_bundle` reports `application: applied` (live), `failed` (with the activation diagnostic — fix and recompose), or `restart-required`.
+
+### Verify
+
+- Host half: `dsh --profile web --dump-config` for the rows; `curl -i http://127.0.0.1:3079/<route>` for any HTTP route the plugin serves. The shell itself is authenticated, so do not expect to fetch the SPA or `/plugins` bundles with curl.
+- Client half: check the browser console for `slot entry crashed in '<slot>'`; render tests under jsdom (React 19) are a cheap way to exercise a `client.js` before opening the GUI.
+- A `kind: 'single'` slot accepts one registrant; registering over an occupant throws.
+
+### Current install links
+
+| Bundle | Installed from | State |
+|---|---|---|
+| `@local/dsh-usage` | `/apps/dsh-plugins/plugins/dsh-usage` | repo (canonical) |
+| `@local/dsh-dispatcher` | `/root/dsh-dispatcher` | in sync with `plugins/dsh-dispatcher` — migrate |
+| `@local/dsh-skill-mention` | `/root/dsh-skill-mention` | in sync with `plugins/dsh-skill-mention` — migrate |
+| `@local/mcp-searxng` | `/root/dsh-mcp-searxng` | in sync with `plugins/dsh-mcp-searxng` — migrate |
+| `@local/dsh-probe2` | `/root/dsh-probe2` | differs from `plugins/dsh-probe` — reconcile first |
+
+To migrate a link to this checkout without a restart: `remove_bundle <name>`, then `install_bundle /apps/dsh-plugins/plugins/<package-name>`, then delete the `/root` copy once `diff -rq` shows the repo copy is the one you want.
