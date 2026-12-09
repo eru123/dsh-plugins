@@ -29,6 +29,16 @@ window.__ModuleLoader__.load({
 .dshbrand-wordmark{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--dsw-alias-label-primary)}
 .dshbrand-wordmarkName{font-size:15px;font-weight:700;letter-spacing:.02em;line-height:1}
 .dshbrand-wordmarkBadge{font-size:9.5px;font-weight:600;letter-spacing:.05em;line-height:1;padding:2px 5px;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;color:var(--dsw-alias-label-secondary)}
+/* In-conversation loader: replace the whale glyph in the running-status row with the brand mark.
+   The strokes use the theme ink (currentColor through a mask) and lean; the coral plus spins. */
+[class*="_runningIcon"]{width:16px!important;height:16px!important}
+[class*="_runningIcon"] > *{display:none !important}
+[class*="_runningIcon"]::before,[class*="_runningIcon"]::after{content:"";position:absolute;inset:0;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-position:center;mask-position:center}
+[class*="_runningIcon"]::before{background-color:currentColor;transform-origin:39.8% 47.7%;animation:dshbrand-loader-sway 3.2s ease-in-out infinite}
+[class*="_runningIcon"]::after{inset:auto;left:60.4%;top:59.5%;width:40%;height:40%;background-color:#f27b4c;animation:dshbrand-loader-spin 1.6s linear infinite}
+@keyframes dshbrand-loader-sway{0%,100%{transform:skewX(0deg)}50%{transform:skewX(-9deg)}}
+@keyframes dshbrand-loader-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){[class*="_runningIcon"]::before,[class*="_runningIcon"]::after{animation:none;transform:none}}
 /* The blank-home headline's "Preview" pill is part of the shipped hero; hide it. */
 [class*="_previewBadge"]{display:none !important}
 /* Entrance (hero only): the strokes draw in, the plus pops in. */
@@ -45,12 +55,17 @@ window.__ModuleLoader__.load({
 @keyframes dshbrand-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){.dshbrand-hero .dshbrand-stroke,.dshbrand-hero .dshbrand-plusPop,.dshbrand-hero .dshbrand-strokes,.dshbrand-hero .dshbrand-plusSpin{animation:none;stroke-dashoffset:0;opacity:1;transform:none}}
 `
+    const STROKES_MASK = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="37 8 23 22"><g stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none"><path d="M46.6 10.4 39.6 26.6"/><path d="M51.6 10.4 44.6 26.6"/></g></svg>')
+    const PLUS_MASK = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="52.3 22.3 6.4 6.4"><path d="M55.5 23.4v4.2M53.4 25.5h4.2" stroke="#fff" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>')
     const CSS_ID = '@local/dsh-brand/styles'
     if (typeof document !== 'undefined' && document.querySelector(`style[data-plugin-css=${JSON.stringify(CSS_ID)}]`) === null) {
       const tag = document.createElement('style')
       tag.dataset.plugin = '@local/dsh-brand'
       tag.dataset.pluginCss = CSS_ID
-      tag.textContent = CSS
+      tag.textContent = CSS + `
+[class*="_runningIcon"]::before{-webkit-mask-image:url("${STROKES_MASK}");mask-image:url("${STROKES_MASK}")}
+[class*="_runningIcon"]::after{-webkit-mask-image:url("${PLUS_MASK}");mask-image:url("${PLUS_MASK}")}
+`
       document.head.appendChild(tag)
     }
 
@@ -83,6 +98,31 @@ window.__ModuleLoader__.load({
     function HeroMark({ size = 34, className }) {
       // The shell's className (its old fish styling) goes on the wrapper; the mark carries the animation classes.
       return jsx('span', { className, children: jsx(Mark, { size, animate: true }) })
+    }
+
+    // ---- loading phrases: one random pick per turn (keyed by the turn's start time), the visible
+    // label rotating every 12s on long turns while the screen-reader twin stays stable. The shipped
+    // RunningStatus reads these through globalThis (core-patches/chat-loader-phrase.mjs). ----
+    const PHRASES = ['Cogitating', 'Percolating', 'Noodling', 'Scheming', 'Ruminating', 'Conjuring', 'Forging', 'Marinating', 'Plotting', 'Simmering', 'Hatching', 'Churning', 'Brewing', 'Moseying', 'Pontificating', 'Vibing', 'Crafting', 'Wrangling', 'Untangling', 'Sniffing around', 'Connecting dots', 'Kicking tires', 'Sharpening pencils', 'Rereading the room', 'Stitching things together']
+    const ROTATE_MS = 12000
+    const picks = new Map()
+    const pickFor = (key) => {
+      const now = Date.now()
+      const entry = picks.get(key)
+      if (entry && now - entry.at < ROTATE_MS) return entry.phrase
+      const phrase = PHRASES[Math.floor(Math.random() * PHRASES.length)]
+      if (picks.size > 64) picks.delete(picks.keys().next().value)
+      picks.set(key, { phrase, at: now })
+      return phrase
+    }
+    const firstPickFor = (key) => {
+      for (const [k, v] of picks) if (k === key) return v.phrase
+      return pickFor(key)
+    }
+    globalThis.__dshLoadingPhrase = (key) => firstPickFor(key ?? 'pending')
+    globalThis.__dshLoadingLabel = (startTime, duration) => {
+      const phrase = pickFor(startTime ?? 'pending')
+      return duration ? `${phrase} for ${duration} ···` : phrase
     }
 
     // ---- favicon: explicit ink per colour scheme (currentColor does not apply to a document icon) ----

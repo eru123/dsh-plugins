@@ -163,6 +163,7 @@ after a DSH upgrade, then the page refreshed:
     node plugins/dsh-dispatcher/patch-sidebar-fixed-row.mjs
     node plugins/dsh-dispatcher/patch-sidebar-hidden-sessions.mjs
     node core-patches/brand-wording.mjs                  # 'DeepSeek Harness' -> 'SKIDDPH Harness' in client bundles
+    node core-patches/chat-loader-phrase.mjs              # lets @local/dsh-brand supply the loading phrase
     node plugins/dsh-brand/patch-frontend.mjs            # favicons, installed-app icons, <title>, manifest name
 
 ### Verify
