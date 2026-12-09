@@ -16,8 +16,7 @@
 window.__ModuleLoader__.load({
   id: '@local/dsh-brand',
   factory(require) {
-    const { jsx } = require('react/jsx-runtime')
-    const { BrandWordmark } = require('@deepseek-ai/dsh-client-ui-primitives')
+    const { jsx, jsxs } = require('react/jsx-runtime')
 
     const INK_LIGHT = '#e7e9e8'
     const INK_DARK = '#1f2424'
@@ -26,6 +25,12 @@ window.__ModuleLoader__.load({
     const CSS = `
 .dshbrand-mark{display:inline-block;vertical-align:middle;color:inherit}
 .dshbrand-hero{display:inline-flex;align-items:center;justify-content:center}
+/* Wordmark: the product name in the shell's old logotype slot. */
+.dshbrand-wordmark{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--dsw-alias-label-primary)}
+.dshbrand-wordmarkName{font-size:15px;font-weight:700;letter-spacing:.02em;line-height:1}
+.dshbrand-wordmarkBadge{font-size:9.5px;font-weight:600;letter-spacing:.05em;line-height:1;padding:2px 5px;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;color:var(--dsw-alias-label-secondary)}
+/* The blank-home headline's "Preview" pill is part of the shipped hero; hide it. */
+[class*="_previewBadge"]{display:none !important}
 /* Entrance (hero only): the strokes draw in, the plus pops in. */
 .dshbrand-hero .dshbrand-stroke{stroke-dasharray:20;stroke-dashoffset:20;animation:dshbrand-draw .5s var(--ds-ease-in-out,ease-out) forwards}
 .dshbrand-hero .dshbrand-stroke:nth-child(2){animation-delay:.12s}
@@ -69,7 +74,10 @@ window.__ModuleLoader__.load({
     }
 
     function SidebarName() {
-      return jsx(BrandWordmark, { includeMark: false })
+      return jsxs('span', { className: 'dshbrand-wordmark', children: [
+        jsx('span', { className: 'dshbrand-wordmarkName', children: 'SKIDDPH' }),
+        jsx('span', { className: 'dshbrand-wordmarkBadge', children: 'HARNESS' }),
+      ] })
     }
 
     function HeroMark({ size = 34, className }) {

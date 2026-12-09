@@ -6,17 +6,20 @@ strokes and a coral plus (`mark.svg`, traced from the source artwork's pixels).
 | Surface | How |
 |---|---|
 | Sidebar brand mark | Registers `sidebar.brand.mark` with the mark (ink follows the theme). |
-| Sidebar wordmark | Registers `sidebar.brand.name` with the official `BrandWordmark` from primitives, unchanged. |
+| Sidebar wordmark | Registers `sidebar.brand.name` with a **SKIDDPH** wordmark and the `HARNESS` badge. |
 | Blank-home hero | Registers `conversation.hero.brand.mark`; the strokes draw in and the plus pops (reduced-motion aware). |
 | Blank-home pixel whale | The bundle patch disables `ui-brand-official`, which removes the click-triggered whale animation as well as the official sidebar registration. |
 | Favicon | Swapped at runtime (light and dark variants) and written to the frontend's `favicon*.svg` by `patch-frontend-icons.mjs`. |
 | Installed-app icons | `icon-192/512`, `icon-maskable-512`, `apple-touch-icon` regenerated from `mark.svg` into `icons/` and copied into the frontend by the patch script. |
+| Product wording | Every literal "DeepSeek Harness" in the client bundles becomes "SKIDDPH Harness" (`core-patches/brand-wording.mjs`); `<title>` and the PWA manifest name (`patch-frontend.mjs`). Provider and service names (DeepSeek API, DeepSeek Account, DeepSeek Search API, model names) are left as-is on purpose. |
+| Blank-home headline | The shipped "Preview" pill next to "Into the Unknown" is hidden. |
 
-The window title ("DeepSeek Harness") and the wordmark text are unchanged; this swaps the mark only.
+The window title, the wordmark and the installed-app name read SKIDDPH; the hero mark loops (spinning plus, swaying slashes).
 
 ## After a DSH upgrade
 
-    node plugins/dsh-brand/patch-frontend-icons.mjs
+    node core-patches/brand-wording.mjs
+    node plugins/dsh-brand/patch-frontend.mjs
 
 then refresh. The sidebar/hero/favicon registrations need no patch; they are ordinary single-slot
 registrations that take over once `ui-brand-official` is disabled (which this bundle's patch does

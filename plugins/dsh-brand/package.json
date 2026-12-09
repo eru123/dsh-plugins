@@ -2,7 +2,7 @@
   "name": "@local/dsh-brand",
   "version": "1.0.0",
   "private": true,
-  "description": "Replaces the DSH whale mark everywhere it appears in the Web GUI (sidebar, blank-home hero, favicon, PWA icons) with the two-stroke slash mark with a coral plus.",
+  "description": "Rebrands the Web GUI: the slash-and-plus mark replaces the whale everywhere (sidebar, blank-home hero, favicon, installed-app icons), the product reads SKIDDPH Harness instead of DeepSeek Harness, and the hero Preview pill is removed.",
   "type": "module",
   "exports": {
     ".": "./index.js",
@@ -11,12 +11,26 @@
     "./package.json": "./package.json"
   },
   "icon": "./icons/icon-192.png",
-  "files": ["index.js", "client.js", "cordis.patch.yml", "mark.svg", "icons/*.png", "patch-frontend-icons.mjs", "README.md"],
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "mark.svg",
+    "icons/*.png",
+    "patch-frontend.mjs",
+    "README.md"
+  ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
-      "inject": ["@deepseek-ai/dsh-client-ui-sidebar", "@deepseek-ai/dsh-client-ui-conversation", "@deepseek-ai/dsh-client-ui-renderer"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-renderer"
+      ]
     }
   }
 }

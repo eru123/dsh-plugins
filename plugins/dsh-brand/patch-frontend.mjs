@@ -1,6 +1,7 @@
-// Replace the frontend's static whale icons with our mark: the two SVG favicons are written as text,
-// the PNG icons (apple-touch, PWA) are copied from icons/ (rendered from mark.svg). Idempotent, keeps
-// .orig backups. A DSH upgrade overwrites these files — re-run afterwards and refresh.
+// Rebrand the frontend's static files: the whale icons become our mark (the two SVG favicons are
+// written as text; the PNG icons for apple-touch and installed apps are copied from icons/, rendered
+// from mark.svg), and the product name in <title> and the PWA manifest becomes SKIDDPH. Idempotent,
+// keeps .orig backups. A DSH upgrade overwrites these files — re-run afterwards and refresh.
 import { readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -30,4 +31,19 @@ const copy = (name) => {
 write('favicon.svg', favicon('#1f2424'))
 write('favicon-dark.svg', favicon('#e7e9e8'))
 for (const name of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) copy(name)
-console.log('[icons] done; refresh the page (installed apps may need a re-install to refresh their icons)')
+// Product name in the static shell and the installed-app manifest.
+const html = join(dist, 'index.html')
+let htmlText = readFileSync(html, 'utf8')
+if (htmlText.includes('DeepSeek')) {
+  if (!existsSync(`${html}.orig`)) copyFileSync(html, `${html}.orig`)
+  writeFileSync(html, htmlText.split('DeepSeek Harness').join('SKIDDPH Harness').split('DeepSeek').join('SKIDDPH'))
+  console.log('[frontend] rebranded index.html')
+} else console.log('[frontend] index.html already rebranded')
+const manifest = join(dist, 'manifest.webmanifest')
+const manifestText = readFileSync(manifest, 'utf8')
+if (manifestText.includes('DeepSeek')) {
+  if (!existsSync(`${manifest}.orig`)) copyFileSync(manifest, `${manifest}.orig`)
+  writeFileSync(manifest, manifestText.replace('"name": "DeepSeek Harness"', '"name": "SKIDDPH Harness"').replace('"short_name": "DSH"', '"short_name": "SKIDDPH"'))
+  console.log('[frontend] rebranded manifest')
+} else console.log('[frontend] manifest already rebranded')
+console.log('[frontend] done; refresh the page (installed apps may need a re-install to refresh their name and icons)')

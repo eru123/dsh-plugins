@@ -156,13 +156,14 @@ Because installs are links, edits to the source are live at the **next recomposi
 ### Core patches
 
 Some features need a surgical edit to a shipped bundle (trigger characters, fixed sidebar rows, hidden
-sessions). They live in `core-patches/` as idempotent scripts with `.orig` backups and must be re-run
+sessions, product wording). They live in `core-patches/` as idempotent scripts with `.orig` backups and must be re-run
 after a DSH upgrade, then the page refreshed:
 
     node core-patches/input-triggers.mjs            # / @ $ # composer triggers
     node plugins/dsh-dispatcher/patch-sidebar-fixed-row.mjs
     node plugins/dsh-dispatcher/patch-sidebar-hidden-sessions.mjs
-    node plugins/dsh-brand/patch-frontend-icons.mjs      # favicons + installed-app icons
+    node core-patches/brand-wording.mjs                  # 'DeepSeek Harness' -> 'SKIDDPH Harness' in client bundles
+    node plugins/dsh-brand/patch-frontend.mjs            # favicons, installed-app icons, <title>, manifest name
 
 ### Verify
 
