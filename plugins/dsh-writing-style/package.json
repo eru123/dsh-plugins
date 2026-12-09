@@ -1,0 +1,15 @@
+{
+  "name": "@local/dsh-writing-style",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Makes the SKIDDPH writing style the default for every agent: a global system-prompt section loaded from style.md, plus an audit script for the mechanical rules.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./style.md": "./style.md",
+    "./scripts/audit-style.mjs": "./scripts/audit-style.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": ["index.js", "style.md", "cordis.patch.yml", "scripts/audit-style.mjs", "README.md"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

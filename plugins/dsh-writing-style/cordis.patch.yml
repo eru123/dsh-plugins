@@ -1,0 +1,4 @@
+# Root-level Host row: registers a global system-prompt section, so every preset inherits it.
+- insert:
+    - id: writing-style
+      name: '@local/dsh-writing-style'
