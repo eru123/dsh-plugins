@@ -58,7 +58,9 @@ async function resolveRoute(ctx, args) {
 }
 
 export function apply(ctx) {
-  ctx.effect('dispatcher tools', () => {
+  // ctx.effect(execute, label?) — the callback comes FIRST. (Passing the label first throws
+  // "runner.execute.call is not a function", which marks the whole preset broken.)
+  ctx.effect(() => {
     const unregister = []
 
     unregister.push(ctx.tools.register(defineTool({
@@ -157,7 +159,7 @@ export function apply(ctx) {
         provider: { type: 'string', description: 'Explicit provider id; overrides mode. Must be given with model.' },
         model: { type: 'string', description: 'Explicit model id; overrides mode. Must be given with provider.' },
         reasoning_effort: { type: 'string', description: 'Optional reasoning effort for the explicit provider/model pair.' },
-        cwd: { type: 'string', description: 'Working directory for target="new" or "ghost". Defaults to the Dispatcher\'s cwd (new) or the parent cwd (ghost).' },
+        cwd: { type: 'string', description: 'Working directory for target="new" or "ghost". Defaults to the Dispatcher\'s configured default working directory (Settings → Dispatcher). Pick an explicit cwd when the task belongs to a specific project.' },
         agent_preset: { type: 'string', description: 'Agent preset id for target="new" or "ghost". Defaults to the deployment default (new) or the parent preset (ghost).' },
       },
       output: JSON_OUTPUT,
@@ -170,6 +172,9 @@ export function apply(ctx) {
         if (route !== undefined) await ctx.llm.resolveCallConfig(route, exec.signal)
         const content = [{ type: 'text', text: task }]
         const mode = args.mode ?? null
+        // Tasks default to the configured working directory, not the Dispatcher session's own cwd:
+        // the setting can change after the session was created, and the header cwd is immutable.
+        const baseCwd = args.cwd ?? ctx.dispatcher.defaultCwd()
 
         if (args.target === 'ghost') {
           const activation = await ctx.subagents.startActivation({
@@ -179,7 +184,7 @@ export function apply(ctx) {
             parent: agent,
             signal: exec.signal,
             delivery: 'parent',
-            ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
+            cwd: baseCwd,
             ...(args.agent_preset === undefined ? {} : { agentPreset: args.agent_preset }),
             ...(route === undefined ? {} : { agentOptions: route }),
           })
@@ -227,7 +232,7 @@ export function apply(ctx) {
 
         if (args.target === 'new') {
           const created = await ctx.sessionController.create({
-            cwd: args.cwd ?? agent.session.header.cwd,
+            cwd: baseCwd,
             ...(args.agent_preset === undefined ? {} : { agentPreset: args.agent_preset }),
           })
           const resolved = await ctx.sessionController.resolveAgent(created.sessionId)
@@ -245,7 +250,7 @@ export function apply(ctx) {
             target: 'new',
             session_id: created.sessionId,
             title,
-            cwd: args.cwd ?? agent.session.header.cwd ?? null,
+            cwd: baseCwd,
             preset: created.agentPreset ?? null,
             mode,
             route: route ?? null,
