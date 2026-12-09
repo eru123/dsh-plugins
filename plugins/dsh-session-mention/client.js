@@ -42,13 +42,15 @@ window.__ModuleLoader__.load({
 .dshsm-cardVal{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dshsm-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:var(--dsw-alias-label-tertiary)}
 .dshsm-dotOn{background:var(--dsw-alias-label-success,#3fb950)}
-/* Markdown-rendered session mentions: the shipped anchor becomes the same chip as the composer one.
-   The href scheme is the key, so the rule survives class renames. The globe svg is hidden and the
-   hash marker is prepended; the chip's own look comes from the same values as .dshsm-chip. */
-a[href^="dsh-session:"]{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:1px 8px 1px 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font:inherit;text-decoration:none;cursor:pointer;vertical-align:baseline;line-height:20px}
-a[href^="dsh-session:"]:hover{border-color:var(--dsw-alias-border-l2);text-decoration:none}
-a[href^="dsh-session:"] > svg{display:none}
-a[href^="dsh-session:"]::before{content:"#";color:var(--dsw-alias-label-tertiary);font-weight:600}
+/* Markdown-rendered session mentions (assistant replies, context rows). The renderer emits a plain
+   anchor with the globe link icon and no click handler. The rules below mirror the shipped @ session
+   chip: the metrics and color of the composer ReferenceChip, and the hover affordance. The globe is
+   the chip's marker here: the markdown parser leaves the leading "@" of "@[label](uri)" as text before
+   the anchor, so adding one would double it. Keys on the href scheme, so a class rename in an upgrade
+   cannot break it. */
+a[href^="dsh-session:"]{display:inline-flex;align-items:baseline;gap:3px;max-width:240px;padding:0 4px;border-radius:var(--dsw-radius-sm);vertical-align:baseline;box-decoration-break:clone;-webkit-box-decoration-break:clone;color:var(--dsw-alias-state-business-primary);background:transparent;font:inherit;text-decoration:none;cursor:pointer;user-select:none}
+a[href^="dsh-session:"]:hover{background:var(--dsw-alias-interactive-bg-hover)}
+a[href^="dsh-session:"] > svg{flex:none;align-self:center;vertical-align:middle}
 .dshsm-hint{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary)}
 `
     const CSS_ID = '@local/dsh-session-mention/styles'
@@ -147,12 +149,12 @@ a[href^="dsh-session:"]::before{content:"#";color:var(--dsw-alias-label-tertiary
     }
 
     /** Hover card for a referenced session, portalled to the body so scroll containers cannot clip it. */
-    function SessionCard({ rect, summary, label, t }) {
+    function SessionCard({ rect, summary, label, t, marker = TRIGGER }) {
       const left = Math.max(8, Math.min(rect.left, window.innerWidth - 296))
       const top = rect.bottom + 6 + 220 > window.innerHeight ? rect.top - 6 - 160 : rect.bottom + 6
       return createPortal(
         jsxs('div', { className: 'dshsm-card', role: 'dialog', style: { left, top }, children: [
-          jsxs('h4', { className: 'dshsm-cardTitle', children: [jsx('span', { className: 'dshsm-mark', children: TRIGGER }), jsx('span', { className: 'dshsm-cardVal', children: label || t('untitled') })] }),
+          jsxs('h4', { className: 'dshsm-cardTitle', children: [jsx('span', { className: 'dshsm-mark', children: marker }), jsx('span', { className: 'dshsm-cardVal', children: label || t('untitled') })] }),
           summary && jsxs(React.Fragment, { children: [
             jsxs('div', { className: 'dshsm-cardRow', children: [jsx('span', { className: 'dshsm-cardKey', children: t('folder') }), jsx('span', { className: 'dshsm-cardVal', title: summary.cwd, children: folderOf(summary.cwd) || '—' })] }),
             jsxs('div', { className: 'dshsm-cardRow', children: [jsx('span', { className: 'dshsm-cardKey', children: t('activity') }), jsx('span', { className: 'dshsm-cardVal', children: ago(summary.updatedAt, t) })] }),
@@ -293,7 +295,7 @@ a[href^="dsh-session:"]::before{content:"#";color:var(--dsw-alias-label-tertiary
             const sessionId = resolveAnchor(anchor)
             const label = unescapeLabel(anchor.textContent || '')
             hideCard()
-            const entry = mountChip(jsx(SessionCard, { rect: anchor.getBoundingClientRect(), summary: sessionId === null ? undefined : list.getSnapshot().byId[sessionId], label, t }))
+            const entry = mountChip(jsx(SessionCard, { rect: anchor.getBoundingClientRect(), summary: sessionId === null ? undefined : list.getSnapshot().byId[sessionId], label, t, marker: '@' }))
             card.dispose = entry.dispose
             card.host = entry.host
           }
