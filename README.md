@@ -10,6 +10,7 @@ When changing DSH itself or its profile, work from the installed version's own d
 - [dsh-mcp-searxng](plugins/dsh-mcp-searxng/)
 - [dsh-skill-mention](plugins/dsh-skill-mention/)
 - [dsh-session-mention](plugins/dsh-session-mention/)
+- [dsh-sidebar-tweaks](plugins/dsh-sidebar-tweaks/)
 - [dsh-usage](plugins/dsh-usage/)
 
 ## Editing the DSH configuration
@@ -175,6 +176,7 @@ after a DSH upgrade, then the page refreshed:
 | `@local/dsh-dispatcher` | `/apps/dsh-plugins/plugins/dsh-dispatcher` | repo (canonical) |
 | `@local/dsh-skill-mention` | `/apps/dsh-plugins/plugins/dsh-skill-mention` | repo (canonical) |
 | `@local/dsh-session-mention` | `/apps/dsh-plugins/plugins/dsh-session-mention` | repo (canonical) |
+| `@local/dsh-sidebar-tweaks` | `/apps/dsh-plugins/plugins/dsh-sidebar-tweaks` | repo (canonical) |
 | `@local/dsh-mcp-searxng` | `/apps/dsh-plugins/plugins/dsh-mcp-searxng` | repo (canonical) |
 
 Every profile link now resolves into this checkout; nothing is installed from `/root`. Host-side plugin

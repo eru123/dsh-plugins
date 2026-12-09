@@ -1,0 +1,4 @@
+# Root-level row beside the other client-UI plugins.
+- insert:
+    - id: sidebar-tweaks
+      name: '@local/dsh-sidebar-tweaks'
