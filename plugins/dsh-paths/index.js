@@ -90,6 +90,23 @@ export function apply(ctx) {
     else ctx.logger?.info?.(`[paths] ${result}`)
   }
   provisionTools(ctx)
+  exposeRustToShells(ctx)
+}
+
+/**
+ * Harness shells inherit the Host's own environment, and a non-login shell reads no rc file. So the
+ * Rust toolchain is reachable only if the Host process carries the variables. Set them on process.env
+ * at composition: every later shell call inherits them. This is what makes `cargo` work for an agent.
+ */
+function exposeRustToShells(ctx) {
+  const rustup = `${DOT}/.rustup`
+  const cargoBin = `${DOT}/.cargo/bin`
+  if (!existsSync(cargoBin)) return
+  process.env.RUSTUP_HOME = rustup
+  process.env.CARGO_HOME = `${DOT}/.cargo`
+  const parts = (process.env.PATH ?? '').split(':').filter(Boolean)
+  if (!parts.includes(cargoBin)) process.env.PATH = [cargoBin, ...parts].join(':')
+  ctx.logger?.info?.(`[paths] rust on the Host env: ${cargoBin}`)
 }
 
 /**

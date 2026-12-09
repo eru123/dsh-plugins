@@ -95,8 +95,15 @@ the private key, and a symlink preserves what ssh sees. Check with `stat -L -c %
  and `#` triggers, the loader
   phrase, and the fixed sidebar rows come back.
 
-`.bashrc` and `.profile` on the volume export `RUSTUP_HOME` and `CARGO_HOME`. A provisioning failure is
-logged and never blocks startup.
+A provisioning failure is logged and never blocks startup.
+
+## Rust in agent shells
+
+A harness shell inherits the Host's own environment, and a non-login shell reads no rc file. So an rc
+file alone never makes `cargo` work for an agent. At composition this plugin also sets `RUSTUP_HOME`,
+`CARGO_HOME`, and the cargo bin on the Host's `process.env`; every later shell call inherits them.
+Verified from a bare environment: after `apply()`, a non-login `bash -c` runs `cargo 1.100.1`.
+`.bashrc` and `.profile` export the same variables for interactive shells.
 
 ## Verify
 
