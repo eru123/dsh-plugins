@@ -8,7 +8,6 @@ When changing DSH itself or its profile, work from the installed version's own d
 
 - [dsh-dispatcher](plugins/dsh-dispatcher/)
 - [dsh-mcp-searxng](plugins/dsh-mcp-searxng/)
-- [dsh-probe](plugins/dsh-probe/)
 - [dsh-skill-mention](plugins/dsh-skill-mention/)
 - [dsh-usage](plugins/dsh-usage/)
 
@@ -162,9 +161,17 @@ Because installs are links, edits to the source are live at the **next recomposi
 | Bundle | Installed from | State |
 |---|---|---|
 | `@local/dsh-usage` | `/apps/dsh-plugins/plugins/dsh-usage` | repo (canonical) |
-| `@local/dsh-dispatcher` | `/root/dsh-dispatcher` | in sync with `plugins/dsh-dispatcher` — migrate |
-| `@local/dsh-skill-mention` | `/root/dsh-skill-mention` | in sync with `plugins/dsh-skill-mention` — migrate |
-| `@local/mcp-searxng` | `/root/dsh-mcp-searxng` | in sync with `plugins/dsh-mcp-searxng` — migrate |
-| `@local/dsh-probe2` | `/root/dsh-probe2` | differs from `plugins/dsh-probe` — reconcile first |
+| `@local/dsh-dispatcher` | `/apps/dsh-plugins/plugins/dsh-dispatcher` | repo (canonical) |
+| `@local/dsh-skill-mention` | `/apps/dsh-plugins/plugins/dsh-skill-mention` | repo (canonical) |
+| `@local/dsh-mcp-searxng` | `/apps/dsh-plugins/plugins/dsh-mcp-searxng` | repo (canonical) |
+
+Every profile link now resolves into this checkout; nothing is installed from `/root`. Host-side plugin
+code (`index.js`, `tools.js`) imports `@deepseek-ai/*` with Node's own resolver, which does not see the
+installation from the profile link, so each such plugin directory carries a gitignored `node_modules`
+symlink to the installation's `node_modules` (same package instances the Host runs):
+
+```sh
+ln -sfn "$DSH_INSTALL_DIR/node_modules" plugins/<package-name>/node_modules
+```
 
 To migrate a link to this checkout without a restart: `remove_bundle <name>`, then `install_bundle /apps/dsh-plugins/plugins/<package-name>`, then delete the `/root` copy once `diff -rq` shows the repo copy is the one you want.
