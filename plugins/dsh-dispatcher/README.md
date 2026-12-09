@@ -35,8 +35,18 @@ default — the persona instructs the model to follow explicit user instructions
 
 ## Reinstall / upgrade
 
-The bundle is upgrade-safe (no core patches). If the DSH installation moves, re-point the
-`node_modules` symlink. Settings persist in the profile patch under the `dispatcher` namespace.
+Settings persist in the profile patch under the `dispatcher` namespace. If the DSH installation
+moves, re-point the `node_modules` symlink.
+
+**One core patch.** The sidebar hard-codes a single fixed panel row (`plugins`); every other row can
+be unpinned into the More menu. `patch-sidebar-fixed-row.mjs` widens that to a set that includes
+`dispatcher`, so the Dispatcher is a standard, permanent button with no unpin control. It edits the
+built `dsh-client-ui-sidebar` bundle in place (idempotent, keeps a `.orig` backup). **A DSH upgrade
+overwrites it** — re-run after upgrading, then refresh the page:
+
+    node plugins/dsh-dispatcher/patch-sidebar-fixed-row.mjs
+
+Unpatched, the row still works but can be unpinned like any other panel.
 
 ## Test
 
