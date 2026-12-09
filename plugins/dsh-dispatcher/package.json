@@ -12,7 +12,7 @@
     "./package.json": "./package.json"
   },
   "icon": "./icon.svg",
-  "files": ["index.js", "tools.js", "client.js", "cordis.patch.yml", "icon.svg", "patch-sidebar-fixed-row.mjs", "patch-sidebar-hidden-sessions.mjs", "README.md"],
+  "files": ["index.js", "tools.js", "relay.js", "smoke-test.mjs", "client.js", "cordis.patch.yml", "icon.svg", "patch-sidebar-fixed-row.mjs", "patch-sidebar-hidden-sessions.mjs", "README.md"],
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },
     "client": {

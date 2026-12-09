@@ -16,6 +16,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
+import { createTaskRelay } from './relay.js'
 
 export const SETTINGS_NS = 'dispatcher'
 
@@ -38,7 +39,7 @@ function sameSelection(a, b) {
 }
 
 export default class Dispatcher extends Service {
-  static inject = ['agents', 'workspaceRegistry']
+  static inject = ['agents', 'workspaceRegistry', 'sessionController', 'sessionQuery', 'sessions']
 
   static Config = z.object({
     /** Session id of the live Dispatcher conversation; empty until the browser creates it. */
@@ -56,6 +57,7 @@ export default class Dispatcher extends Service {
   constructor(ctx, config) {
     super(ctx, 'dispatcher')
     this.config = config
+    this.relay = createTaskRelay(ctx)
 
     // The Dispatcher session is permanent: refuse plain archive while it is the current one.
     // (Rotating on "clear" repoints this pointer first, so the old conversation archives fine.)
@@ -72,6 +74,11 @@ export default class Dispatcher extends Service {
     ctx.on('settings/document-updated', (ns) => {
       if (ns === SETTINGS_NS) this.applyPlanningLive()
     })
+  }
+
+  /** Queue a task and relay the result of that exact request back to its Dispatcher. */
+  promptTask(dispatcherId, promptRequest, signal) {
+    return this.relay.promptTask(dispatcherId, promptRequest, signal)
   }
 
   /** Session id of the current Dispatcher conversation ('' until created). */

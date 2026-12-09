@@ -39,6 +39,24 @@ const JSON_OUTPUT = {
   render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
 }
 
+// Check trusted message provenance, not quoted text. Runtime context and tool
+// results can follow the notice before the model attempts a dispatch.
+async function isRelayTurn(ctx, sessionId, signal) {
+  const observation = await ctx.sessionQuery.observeSession(sessionId, { signal })
+  try {
+    for (let i = observation.events.length - 1; i >= 0; i--) {
+      const event = observation.events[i]
+      if (event.type === 'turn/start') break
+      if (event.type !== 'user/message') continue
+      if (event.data.source.kind === 'dispatcher-relay') return true
+      if (event.data.source.kind === 'user') return false
+    }
+    return false
+  } finally {
+    observation[Symbol.dispose]()
+  }
+}
+
 /** Resolve the route for one dispatch: explicit pair > configured mode > none. */
 async function resolveRoute(ctx, args) {
   if (args.provider !== undefined || args.model !== undefined) {
@@ -139,7 +157,7 @@ export function apply(ctx) {
             last_assistant_reply: last === undefined ? null : truncate(last.text, 2000),
           }
         } finally {
-          observation.dispose()
+          observation[Symbol.dispose]()
         }
       },
     })))
@@ -149,7 +167,7 @@ export function apply(ctx) {
       description: 'Hand a self-contained task brief to another session. target="existing" queues it into a session from '
         + 'list_sessions (it must already hold relevant context); target="new" creates a titled session for work the user will '
         + 'likely continue; target="ghost" runs it like a sub-agent that reports back here and is disposed (one-off tasks). '
-        + 'The brief must stand alone: goal, context and decisions from this conversation, constraints, expected deliverable.',
+        + 'Existing and new sessions also report back here when their dispatched turn ends. The brief must stand alone: goal, context and decisions from this conversation, constraints, expected deliverable.',
       parameters: {
         target: { type: 'string', required: true, enum: TARGETS, description: 'Where the task runs: existing, new, or ghost.' },
         task: { type: 'string', required: true, description: 'The complete, self-contained brief for the receiving session.' },
@@ -166,6 +184,9 @@ export function apply(ctx) {
       async execute(args, exec) {
         const agent = exec.agent
         if (agent === undefined) throw new HarnessError('dispatch_task needs a live Dispatcher agent.', 'dispatcher/no-agent')
+        if (await isRelayTurn(ctx, agent.id, exec.signal)) {
+          throw new HarnessError('Report this completion to the user instead of dispatching another task.', 'dispatcher/relay')
+        }
         const task = args.task?.trim() ?? ''
         if (task === '') throw new HarnessError('task must not be empty.', 'dispatcher/task')
         const { route, note } = await resolveRoute(ctx, args)
@@ -211,18 +232,18 @@ export function apply(ctx) {
           if (header.origin === 'subagent') throw new HarnessError('That session is a subagent child; dispatch to its parent instead.', 'dispatcher/subagent')
           const resolved = await ctx.sessionController.resolveAgent(args.session_id)
           if (!('agent' in resolved)) throw new HarnessError(`Could not activate session "${args.session_id}": ${JSON.stringify(resolved.error)}`, 'dispatcher/activate')
+          const title = await ctx.sessionQuery.readTitle(args.session_id, exec.signal)
           if (route !== undefined) resolved.agent.model.select(route)
-          await ctx.sessionController.prompt({
+          await ctx.dispatcher.promptTask(agent.id, {
             requestId: `dispatch-${randomUUID()}`,
             sessionId: args.session_id,
             mode: 'queue',
             content,
           }, exec.signal)
-          const title = await ctx.sessionQuery.readTitle(args.session_id, exec.signal)
           return {
             target: 'existing',
             session_id: args.session_id,
-            title: title ?? null,
+            title: title?.title ?? null,
             cwd: header.cwd ?? null,
             mode,
             route: route ?? null,
@@ -240,7 +261,7 @@ export function apply(ctx) {
           if (route !== undefined) resolved.agent.model.select(route)
           const title = oneLine(args.title ?? task, 80)
           await ctx.sessionTitle.rename(resolved.agent.session, title)
-          await ctx.sessionController.prompt({
+          await ctx.dispatcher.promptTask(agent.id, {
             requestId: `dispatch-${randomUUID()}`,
             sessionId: created.sessionId,
             mode: 'queue',

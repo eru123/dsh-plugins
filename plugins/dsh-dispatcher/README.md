@@ -17,9 +17,18 @@ Routing heuristics live in the preset persona (`cordis.patch.yml`). Model routin
 `provider`+`model` in the chat beats the configured `mode`, which beats the receiving session's
 default — the persona instructs the model to follow explicit user instructions over both.
 
+## Completion updates
+
+When an existing or new session finishes its dispatched turn, the originating Dispatcher conversation wakes and gives you an update. The notice identifies the task and the target session (title and ID), and quotes a bounded excerpt from the last assistant reply. A turn ending does not guarantee success: the update can report partial work or a blocker. Later conversation in that target does not generate more updates unless you dispatch another task to it.
+
+Each subscription tracks one prompt by its request ID and is consumed once its notice is queued. A busy target's earlier turn cannot complete the subscription. Each notice quotes at most 2,000 characters from the target's reply; open the target thread for the full text. If the Dispatcher is no longer live, the Host tries to resume it. A failed delivery is logged and retained for the next time that Dispatcher agent is created.
+
+Subscriptions are held in Host memory. Restarting the Host or unloading the Dispatcher bundle drops pending notices. Ghost tasks use the built-in subagent settlement notice instead; they do not subscribe a second time.
+
 ## Files
 
 - `index.js`   – Host: `ctx.dispatcher` service (settings schema, archive guard, planning-model sync). Default-exported `Service`.
+- `relay.js` tracks accepted prompts and delivers their closing notices to the originating Dispatcher.
 - `tools.js`   – Host: the three model-facing tools. Mounted inside the `dispatcher` preset.
 - `client.js`  – Browser: sidebar row, redirect panel, Settings tab. Hand-authored Client Modules format.
 - `cordis.patch.yml` – inserts the `dispatcher` Host row and the `preset-dispatcher` declaration (a copy of the shipped `standard` roster + persona + tools).
@@ -57,9 +66,12 @@ re-run both, then refresh the page):
 
 ## Test
 
+From the repo root, run `node plugins/dsh-dispatcher/smoke-test.mjs` to exercise the relay with a mocked Host. To check the chat experience manually:
+
 1. Hard-refresh the Web GUI. Sidebar: **Dispatcher** below *Automation tasks*.
 2. Click it → the Dispatcher session is created and opened (title "Dispatcher").
 3. Ask it to plan something and dispatch: e.g. *"Plan a login rate limiter for /apps/sphere and run a quick ghost review of the auth module first."*
+   For a persistent target, ask it to open a new session and list a project's test commands. Check that the Dispatcher first names the session, then summarizes the result without another prompt. Open the target for the full reply.
 4. Settings → Dispatcher: map **smart** and **fast** to models, set a planning model, Save. Dispatch again and watch the receiving session's model.
 5. *Clear / start fresh*: the old conversation is archived, a fresh Dispatcher opens.
 
