@@ -1,0 +1,6 @@
+# Disable the official artwork (sidebar whale + blank-home pixel whale) and mount our brand.
+- id: ui-brand-official
+  disabled: true
+- insert:
+    - id: brand
+      name: '@local/dsh-brand'

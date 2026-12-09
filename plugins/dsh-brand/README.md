@@ -1,0 +1,28 @@
+# @local/dsh-brand
+
+Replaces the DSH whale mark everywhere it appears in the Web GUI with our mark: two slanted
+strokes and a coral plus (`mark.svg`, traced from the source artwork's pixels).
+
+| Surface | How |
+|---|---|
+| Sidebar brand mark | Registers `sidebar.brand.mark` with the mark (ink follows the theme). |
+| Sidebar wordmark | Registers `sidebar.brand.name` with the official `BrandWordmark` from primitives, unchanged. |
+| Blank-home hero | Registers `conversation.hero.brand.mark`; the strokes draw in and the plus pops (reduced-motion aware). |
+| Blank-home pixel whale | The bundle patch disables `ui-brand-official`, which removes the click-triggered whale animation as well as the official sidebar registration. |
+| Favicon | Swapped at runtime (light and dark variants) and written to the frontend's `favicon*.svg` by `patch-frontend-icons.mjs`. |
+| Installed-app icons | `icon-192/512`, `icon-maskable-512`, `apple-touch-icon` regenerated from `mark.svg` into `icons/` and copied into the frontend by the patch script. |
+
+The window title ("DeepSeek Harness") and the wordmark text are unchanged; this swaps the mark only.
+
+## After a DSH upgrade
+
+    node plugins/dsh-brand/patch-frontend-icons.mjs
+
+then refresh. The sidebar/hero/favicon registrations need no patch; they are ordinary single-slot
+registrations that take over once `ui-brand-official` is disabled (which this bundle's patch does
+in the profile).
+
+## Re-rendering the PNG icons
+
+`icons/*.png` were rendered from `mark.svg` with headless Chromium (Playwright) on the dark
+background `#0d1414`. To regenerate after editing `mark.svg`, render it at 192, 512 and 180 px.

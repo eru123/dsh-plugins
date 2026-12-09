@@ -1,0 +1,22 @@
+{
+  "name": "@local/dsh-brand",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Replaces the DSH whale mark everywhere it appears in the Web GUI (sidebar, blank-home hero, favicon, PWA icons) with the two-stroke slash mark with a coral plus.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./mark": "./mark.svg",
+    "./package.json": "./package.json"
+  },
+  "icon": "./icons/icon-192.png",
+  "files": ["index.js", "client.js", "cordis.patch.yml", "mark.svg", "icons/*.png", "patch-frontend-icons.mjs", "README.md"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "inject": ["@deepseek-ai/dsh-client-ui-sidebar", "@deepseek-ai/dsh-client-ui-conversation", "@deepseek-ai/dsh-client-ui-renderer"]
+    }
+  }
+}
