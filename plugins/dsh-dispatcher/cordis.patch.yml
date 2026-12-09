@@ -101,6 +101,11 @@
             config:
               - id: compaction-basic
                 name: '@deepseek-ai/dsh-compaction-basic'
+                config:
+                  # The Dispatcher runs long orchestrations, so condense at about 350K tokens rather than
+                  # the 80% default (about 800K on the 1M GLM route). Keep a larger verbatim tail.
+                  thresholdRatio: 0.35
+                  retainRatio: 0.25
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
               - id: tool-result-pruner

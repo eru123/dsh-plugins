@@ -72,9 +72,11 @@ them**, so re-run both and then refresh the page:
     node plugins/dsh-dispatcher/patch-sidebar-hidden-sessions.mjs
 
 - `patch-sidebar-fixed-row.mjs`: the sidebar hard-codes a single fixed panel row (`plugins`). Every
-  other row can be unpinned into the More menu. The patch widens the fixed set to include
-  `dispatcher`, so the launcher is a standard, permanent button. Unpatched, the row still works but
-  can be unpinned.
+  other row can be unpinned into the More menu. The patch widens the fixed set to `plugins`,
+  `dispatcher`, and `schedules` (Automation tasks), so those rows are standard, permanent buttons
+  with no unpin control. The set is the `FIXED` constant at the top of the script: edit it and re-run
+  to change it, and an older patched set is widened in place. Unpatched, the rows still work but can
+  be unpinned. Pin choices are in memory only, so there is no saved unpin state to reset.
 - `patch-sidebar-hidden-sessions.mjs`: the workspace list has no "hidden" flag for ordinary sessions.
   Only subagent children, blank-not-current sessions and archived sessions are hidden. The patch adds
   a generic registry, `globalThis.__dshHiddenSessions`. The list's visibility filter consults it, and
