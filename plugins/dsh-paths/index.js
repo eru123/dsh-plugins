@@ -13,24 +13,44 @@
  * SSH is strict about permissions. The real files under dotfiles keep 700 for the .ssh directory and
  * 600 for the private key; a symlink to them preserves what ssh sees.
  */
-import { existsSync, lstatSync, symlinkSync, unlinkSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, rmSync, symlinkSync, unlinkSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { execFileSync } from 'node:child_process'
 
 export const name = 'paths'
 export const inject = []
 
 const APPS = '/root/.dsh/apps'
-/** root path -> real path. Order matters: a directory is linked before anything inside it. */
+/**
+ * root path -> real path. Order matters: a directory is linked before anything inside it.
+ *
+ * `replace: true` marks a file the image ships with a stock default, such as Debian's .bashrc. On a
+ * fresh container that stock file exists before this plugin runs, and leaving it in place would
+ * shadow the user's config. The stock copy is preserved once as `<name>.stock` on the persistent
+ * volume, then replaced with the link. /apps keeps the safe rule: a real directory is never touched,
+ * because an image may ship one that is meant to stay.
+ */
+const DOT = `${APPS}/dotfiles`
 const LINKS = [
-  ['/apps', APPS],
-  ['/root/.bashrc', `${APPS}/dotfiles/.bashrc`],
-  ['/root/.profile', `${APPS}/dotfiles/.profile`],
-  ['/root/.gitconfig', `${APPS}/dotfiles/.gitconfig`],
-  ['/root/.ssh', `${APPS}/dotfiles/.ssh`],
-  ['/root/.cargo', `${APPS}/dotfiles/.cargo`],
+  { link: '/apps', target: APPS },
+  { link: '/root/.bashrc', target: `${DOT}/.bashrc`, replace: true },
+  { link: '/root/.profile', target: `${DOT}/.profile`, replace: true },
+  { link: '/root/.gitconfig', target: `${DOT}/.gitconfig`, replace: true },
+  { link: '/root/.ssh', target: `${DOT}/.ssh`, replace: true },
+  { link: '/root/.cargo', target: `${DOT}/.cargo`, replace: true },
 ]
 
+/** Keep the stock file once on the persistent volume, so nothing the image shipped is ever lost. */
+function preserveStock(linkPath, stat) {
+  const stock = `${DOT}/stock${linkPath}`
+  mkdirSync(dirname(stock), { recursive: true })
+  if (existsSync(stock)) return
+  if (stat.isDirectory()) cpSync(linkPath, stock, { recursive: true })
+  else copyFileSync(linkPath, stock)
+}
+
 /** Make `linkPath` a symlink to `target`. Returns a short description of what happened. */
-function ensureLink(linkPath, target) {
+function ensureLink(linkPath, target, replace) {
   let stat = null
   try { stat = lstatSync(linkPath) } catch { stat = null }
   if (stat === null) {
@@ -43,7 +63,15 @@ function ensureLink(linkPath, target) {
     symlinkSync(target, linkPath)
     return `relinked ${linkPath} -> ${target}`
   }
-  return `${linkPath} is a real ${stat.isDirectory() ? 'directory' : 'file'}; left untouched`
+  if (!replace) {
+    return `${linkPath} is a real ${stat.isDirectory() ? 'directory' : 'file'}; left untouched`
+  }
+  // A stock file the image shipped. Keep one copy, then put the link in its place.
+  preserveStock(linkPath, stat)
+  if (stat.isDirectory()) rmSync(linkPath, { recursive: true, force: true })
+  else unlinkSync(linkPath)
+  symlinkSync(target, linkPath)
+  return `replaced stock ${linkPath} -> ${target} (stock copy kept at ${DOT}/stock${linkPath})`
 }
 
 export function apply(ctx) {
@@ -51,14 +79,37 @@ export function apply(ctx) {
     ctx.logger?.warn?.(`[paths] ${APPS} is missing; root paths left as is`)
     return
   }
-  for (const [linkPath, target] of LINKS) {
+  for (const { link: linkPath, target, replace = false } of LINKS) {
     if (!existsSync(target)) {
       ctx.logger?.warn?.(`[paths] ${target} is missing; ${linkPath} left as is`)
       continue
     }
-    const result = ensureLink(linkPath, target)
+    const result = ensureLink(linkPath, target, replace)
     if (result === null) continue
     if (result.endsWith('left untouched')) ctx.logger?.warn?.(`[paths] ${result}`)
     else ctx.logger?.info?.(`[paths] ${result}`)
+  }
+  provisionTools(ctx)
+}
+
+/**
+ * The DSH image ships no dev tools, and the harness needs git and ssh to push. Earlier containers had
+ * them installed by hand at startup, which every recreate lost. Run the provisioning script when a
+ * tool is missing; it is idempotent and installs only what is absent. Failures are logged and never
+ * block startup, because the links above matter more than the tools.
+ */
+function provisionTools(ctx) {
+  const script = `${DOT}/provision.sh`
+  if (!existsSync(script)) return
+  let report = ''
+  try { report = execFileSync('bash', [script, '--check'], { encoding: 'utf8' }) } catch { return }
+  // The report lists "apt missing: ...", the rust status, and the patch status. Provision only when
+  // something is missing.
+  if (!/missing: (?!none)|toolchain: missing|patches: missing/.test(report)) return
+  try {
+    const out = execFileSync('bash', [script], { encoding: 'utf8', timeout: 15 * 60 * 1000, env: { ...process.env, DEBIAN_FRONTEND: 'noninteractive' } })
+    for (const line of out.split('\n').filter(Boolean)) ctx.logger?.info?.(line)
+  } catch (error) {
+    ctx.logger?.warn?.(`[paths] provisioning failed: ${String(error.message).split('\n')[0]}`)
   }
 }
