@@ -429,6 +429,15 @@ window.__ModuleLoader__.load({
         let liveDispatcherId
         const knownDispatcherId = () => liveDispatcherId || settingsValue()?.currentSessionId || listById()[DEFAULT_SESSION_ID]?.id
         const isDispatcherSession = (id) => id !== undefined && id === (knownDispatcherId() ?? DEFAULT_SESSION_ID)
+        // Hide the Dispatcher's own conversation from the sidebar list so only the launcher shows. The
+        // patched ui-workspace filter consults this registry; the Set is replaced wholesale so a rotation
+        // never leaves a stale id behind.
+        const HIDDEN_KEY = '__dshHiddenSessions'
+        const syncHiddenSessions = () => {
+          const id = knownDispatcherId()
+          if (id === undefined) { if (HIDDEN_KEY in globalThis) delete globalThis[HIDDEN_KEY]; return }
+          globalThis[HIDDEN_KEY] = new Set([id])
+        }
         const archiveQuietly = async (id) => {
           try { await ctx.uiWorkspace.archiveSession(id) } catch (error) { console.warn('[dispatcher] could not archive the previous conversation:', error) }
         }
@@ -449,6 +458,7 @@ window.__ModuleLoader__.load({
             ...(workspaceId !== undefined ? { workspaceId } : cwd ? { cwd } : {}),
           })
           liveDispatcherId = sessionId
+          syncHiddenSessions()
           void ctx.remote.session.rename({ sessionId, title: t('title') }).then((result) => {
             if (!result.ok) console.warn('[dispatcher] could not title the session:', result.error.code, result.error.message)
           }).catch((error) => console.warn('[dispatcher] could not title the session:', error))
@@ -473,8 +483,8 @@ window.__ModuleLoader__.load({
             (summary.cwd !== undefined && summary.cwd !== wantCwd)
             || (items.some(workspace => normalizePath(workspace.path) === normalizePath(wantCwd)) && !items.some(workspace => workspace.sessionIds.includes(summary.id))))
           const current = pointer ? listById()[pointer] : fixed
-          if (current !== undefined && !isStale(current)) { liveDispatcherId = current.id; ctx.uiWorkspace.openSession(current.id); return current.id }
-          if (current === undefined && pointer) { liveDispatcherId = pointer; ctx.uiWorkspace.openSession(pointer); return pointer }
+          if (current !== undefined && !isStale(current)) { liveDispatcherId = current.id; syncHiddenSessions(); ctx.uiWorkspace.openSession(current.id); return current.id }
+          if (current === undefined && pointer) { liveDispatcherId = pointer; syncHiddenSessions(); ctx.uiWorkspace.openSession(pointer); return pointer }
           const sessionId = await createDispatcherSession(current === undefined && fixed === undefined ? DEFAULT_SESSION_ID : `${DEFAULT_SESSION_ID}-${Date.now().toString(36)}`)
           ctx.uiWorkspace.openSession(sessionId)
           // Repoint before archiving: the Host's archive guard protects only the current Dispatcher session.
@@ -497,6 +507,10 @@ window.__ModuleLoader__.load({
           if (!response.ok) throw new Error(`modelCatalog failed: ${response.error.code}`)
           return { groups: response.value.groups ?? [], loaded: true }
         }
+
+        syncHiddenSessions()
+        ctx.effect(() => form.subscribe(() => syncHiddenSessions()), 'dispatcher: hidden sessions (settings)')
+        ctx.effect(() => ctx.sessions.list.subscribe(() => syncHiddenSessions()), 'dispatcher: hidden sessions (list)')
 
         // ---- while the Dispatcher is the current session, hide its workspace picker and preset seat ----
         ctx.slots.inject('conversation.input.left', () => ctx.slots.register({

@@ -38,15 +38,22 @@ default — the persona instructs the model to follow explicit user instructions
 Settings persist in the profile patch under the `dispatcher` namespace. If the DSH installation
 moves, re-point the `node_modules` symlink.
 
-**One core patch.** The sidebar hard-codes a single fixed panel row (`plugins`); every other row can
-be unpinned into the More menu. `patch-sidebar-fixed-row.mjs` widens that to a set that includes
-`dispatcher`, so the Dispatcher is a standard, permanent button with no unpin control. It edits the
-built `dsh-client-ui-sidebar` bundle in place (idempotent, keeps a `.orig` backup). **A DSH upgrade
-overwrites it** — re-run after upgrading, then refresh the page:
+**Two core patches** (both idempotent, with `.orig` backups; **a DSH upgrade overwrites them** —
+re-run both, then refresh the page):
 
     node plugins/dsh-dispatcher/patch-sidebar-fixed-row.mjs
+    node plugins/dsh-dispatcher/patch-sidebar-hidden-sessions.mjs
 
-Unpatched, the row still works but can be unpinned like any other panel.
+- `patch-sidebar-fixed-row.mjs` — the sidebar hard-codes a single fixed panel row (`plugins`); every
+  other row can be unpinned into the More menu. Widened to a set that includes `dispatcher`, so the
+  launcher is a standard, permanent button. Unpatched, the row still works but can be unpinned.
+- `patch-sidebar-hidden-sessions.mjs` — the workspace list has no "hidden" flag for ordinary sessions
+  (only subagent children, blank-not-current and archived are hidden). Adds a generic registry,
+  `globalThis.__dshHiddenSessions`, that the list's visibility filter consults, and drops a workspace
+  group whose every session is hidden this way. The Dispatcher registers its own conversation there so
+  only the launcher shows; a dispatched task landing in the same workspace renders the group again.
+  Unpatched, the conversation simply appears in the list like any other session.
+
 
 ## Test
 
