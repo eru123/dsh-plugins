@@ -91,7 +91,10 @@ window.__ModuleLoader__.load({
     // title lookup as the durable fallback for history that was sent from another client.
     const WIRE_RE = /@\[([^\]\n]+)\]\(dsh-session:[^)\s]+\)/uy
     const mentionIds = new Map()
-    const resolveId = (label) => mentionIds.get(label) ?? null
+    // Title fallback, wired in apply(): covers mentions sent from another client or before a reload,
+    // whose wire form never passed through this page.
+    const titleLookup = { resolve: () => null }
+    const resolveId = (label) => mentionIds.get(label) ?? titleLookup.resolve(label)
     const sessionMentionRule = {
       id: SOURCE,
       order: 5,
@@ -182,6 +185,17 @@ window.__ModuleLoader__.load({
           const label = summary ? titleOf(summary) : id
           mentionIds.set(label, id)
           return `@[${escapeLabel(label)}](${SCHEME}${encodeId(id)})`
+        }
+
+        titleLookup.resolve = (label) => {
+          const snapshot = list.getSnapshot()
+          let best
+          for (const id of snapshot.ids) {
+            const summary = snapshot.byId[id]
+            if (!summary || titleOf(summary) !== label) continue
+            if (best === undefined || (summary.updatedAt ?? 0) > (best.updatedAt ?? 0)) best = summary
+          }
+          return best?.id ?? null
         }
 
         const source = {
