@@ -14,7 +14,12 @@
 import { randomUUID } from 'node:crypto'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
+import { formatSessionReferenceMention } from '@deepseek-ai/dsh-session-reference'
 import { MODES } from './index.js'
+
+// The ready-made mention string the model copies verbatim. The Host's own formatter builds it, so
+// the encoding always matches what the transcript chip and the Host parser expect.
+const mentionOf = (sessionId, title) => formatSessionReferenceMention({ sessionId, label: title?.trim() || sessionId })
 
 export const name = 'tool-dispatch'
 export const inject = ['tools', 'dispatcher', 'sessionController', 'sessionQuery', 'subagents', 'agents', 'llm', 'workspaceRegistry', 'sessionTitle', 'sessions']
@@ -85,7 +90,9 @@ export function apply(ctx) {
       name: 'list_sessions',
       description: 'List the user\'s existing chat sessions that can receive a dispatched task. Excludes subagent children, '
         + 'sessions that were never used, archived sessions, and the Dispatcher itself. Newest first. Call this before choosing '
-        + 'target="existing" in dispatch_task, then confirm the fit with read_session.',
+        + 'target="existing" in dispatch_task, then confirm the fit with read_session. Each entry carries a ready-made '
+        + 'mention string: copy it verbatim into your reply whenever you name that session, so it renders as an '
+        + 'interactive chip. Never type a mention by hand.',
       parameters: {
         limit: { type: 'number', description: 'Maximum sessions to return (default 30, max 100).' },
       },
@@ -112,6 +119,7 @@ export function apply(ctx) {
           sessions.push({
             session_id: record.header.id,
             title,
+            mention: mentionOf(record.header.id, title),
             cwd: record.header.cwd ?? null,
             preset: record.header.agentPreset ?? null,
             created: new Date(record.header.createdAt).toISOString(),
@@ -125,7 +133,8 @@ export function apply(ctx) {
     unregister.push(ctx.tools.register(defineTool({
       name: 'read_session',
       description: 'Read one session\'s recent conversation: the latest user prompts and the last assistant reply, '
-        + 'bounded in length. Use it to decide whether that session already holds context worth continuing for a task.',
+        + 'bounded in length. Use it to decide whether that session already holds context worth continuing for a task. '
+        + 'The result carries a ready-made mention string for that session: copy it verbatim whenever you name it.',
       parameters: {
         session_id: { type: 'string', required: true, description: 'Session id from list_sessions.' },
         max_messages: { type: 'number', description: 'How many recent user prompts to return (default 6, max 30).' },
@@ -146,11 +155,13 @@ export function apply(ctx) {
             }
           }
           const max = Math.min(Math.max(Math.trunc(args.max_messages ?? 6), 1), 30)
-          const title = await ctx.sessionQuery.readTitle(args.session_id, exec.signal)
+          const titleSnapshot = await ctx.sessionQuery.readTitle(args.session_id, exec.signal)
+          const title = titleSnapshot?.title ?? null
           const last = assistants.at(-1)
           return {
             session_id: args.session_id,
-            title: title ?? null,
+            title,
+            mention: mentionOf(args.session_id, title),
             cwd: observation.header.cwd ?? null,
             counts: { user_messages: users.length, assistant_messages: assistants.length, events: observation.events.length },
             recent_user_prompts: users.slice(-max).map(entry => ({ seq: entry.seq, source: entry.source, text: truncate(entry.text, 1200) })),
@@ -244,10 +255,11 @@ export function apply(ctx) {
             target: 'existing',
             session_id: args.session_id,
             title: title?.title ?? null,
+            mention: mentionOf(args.session_id, title?.title),
             cwd: header.cwd ?? null,
             mode,
             route: route ?? null,
-            note: note ?? 'The task is queued into that session; it starts when the session is next idle.',
+            note: note ?? 'The task is queued into that session; it starts when the session is next idle. Name the session with the mention string.',
           }
         }
 
@@ -271,11 +283,12 @@ export function apply(ctx) {
             target: 'new',
             session_id: created.sessionId,
             title,
+            mention: mentionOf(created.sessionId, title),
             cwd: baseCwd,
             preset: created.agentPreset ?? null,
             mode,
             route: route ?? null,
-            note: note ?? 'The new session appears in the sidebar and starts working immediately.',
+            note: note ?? 'The new session appears in the sidebar and starts working immediately. Name the session with the mention string.',
           }
         }
 

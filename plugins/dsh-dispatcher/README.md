@@ -11,7 +11,7 @@ and never appears in the session list.
 |---|---|
 | Sidebar | A **Dispatcher** row directly below *Automation tasks*. Clicking opens the Dispatcher conversation (created on first use). |
 | Settings, Dispatcher tab | Planning model, a model per task mode (smart, fast, instant, coding, writing, analysis, research, review), *Open Dispatcher*, *Clear / start fresh*. |
-| Dispatcher chat | Converses and plans; dispatches through `list_sessions`, `read_session`, `dispatch_task`. |
+| Dispatcher chat | Converses and plans; dispatches through `list_sessions`, `read_session`, `dispatch_task`. When it names a session, it writes that session's ready-made mention, so the reply shows an interactive chip. |
 | Ghost tasks | Run as subagent children of the Dispatcher (`delivery: 'parent'`); the result arrives in the Dispatcher chat as a settlement notice; the child is disposed afterwards. It is hidden from the sidebar (`origin: 'subagent'`). |
 
 Routing heuristics live in the preset persona (`cordis.patch.yml`). Model routing has three levels.

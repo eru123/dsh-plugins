@@ -7,6 +7,7 @@ Reference a chat session from the composer with `#`, the way `$` references a sk
 | Composer | Type `#` to open a menu of your other sessions (title, folder, activity, running state). Self, blank, subagent and archived sessions are excluded. Pick one to get an atomic `#Title` chip. Click the chip to open that session. |
 | On send | The chip serializes to the canonical `@[title](dsh-session:<id>)` mention. The Host (`dsh-session-reference`) validates it. It injects a bounded, read-only snapshot of that session as model context. So the Dispatcher (or any agent) can read the referenced conversation before it decides what to do. A hand-typed `#title` is never rewritten. |
 | Transcript | The mention renders as an interactive `#Title` chip. Hover for a card (folder, activity, running or idle). Click to open the session. `@`-picked session mentions share the wire form, so they get the same chip. |
+| Assistant replies | A model-authored mention (the Dispatcher names its target) renders as the same chip. The shipped markdown renderer emits a plain `a[href^="dsh-session:"]` for it; a `MutationObserver` replaces each one with the chip. It keys on the href scheme, not on a class name. |
 
 This is what makes the Dispatcher's "existing session" routing practical: reference a session with `#`
 and the Dispatcher sees its context without opening it.

@@ -16,6 +16,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const { createPortal } = require('react-dom')
+    const { createRoot } = require('react-dom/client')
     const { jsx, jsxs } = require('react/jsx-runtime')
     const { useState, useRef } = React
     const { rankByName } = require('@deepseek-ai/dsh-client-ui-primitives')
@@ -41,6 +42,7 @@ window.__ModuleLoader__.load({
 .dshsm-cardVal{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dshsm-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:var(--dsw-alias-label-tertiary)}
 .dshsm-dotOn{background:var(--dsw-alias-label-success,#3fb950)}
+.dshsm-assistantMention{display:inline-flex;vertical-align:baseline}
 .dshsm-hint{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary)}
 `
     const CSS_ID = '@local/dsh-session-mention/styles'
@@ -69,6 +71,15 @@ window.__ModuleLoader__.load({
     const unescapeLabel = (label) => label.replace(/\\(.)/gu, '$1')
 
     // ---- helpers ----
+    // Mount one chip in its own React root inside a plain span. The span replaces a shipped anchor in
+    // assistant text, so the chip lives beside ui-chat's renderer without sharing that tree.
+    const mountChip = (element) => {
+      const host = document.createElement('span')
+      host.className = 'dshsm-assistantMention'
+      const root = createRoot(host)
+      root.render(element)
+      return { host, dispose: () => root.unmount() }
+    }
     const folderOf = (cwd) => {
       if (!cwd) return ''
       const parts = String(cwd).replace(/[\\/]+$/, '').split(/[\\/]/)
@@ -245,6 +256,41 @@ window.__ModuleLoader__.load({
           priority: 5,
           inject: () => ({ openSession, list, t }),
         }, SessionMentionChip))
+
+        // ---- assistant-authored mentions ----
+        // The markdown renderer in assistant text does not run the user-text rules. It renders the
+        // wire mention as a plain <a href="dsh-session:..."> with no click handler. This upgrade finds
+        // those anchors and mounts the same chip in their place. It keys on the href scheme, so a
+        // DSH upgrade that renames a class does not break it.
+        if (typeof document !== 'undefined') {
+          const mounted = [] // { host, dispose }, one per upgraded anchor
+          const upgrade = (anchor) => {
+            if (anchor.dataset.dshsmUpgraded === '1') return
+            let id
+            try { id = decodeId(anchor.getAttribute('href')) } catch { return }
+            anchor.dataset.dshsmUpgraded = '1'
+            const text = anchor.textContent || ''
+            const chip = jsx(SessionMentionChip, { node: { data: { sessionId: id, label: unescapeLabel(text) } }, raw: text, openSession, list, t })
+            const entry = mountChip(chip)
+            mounted.push(entry)
+            anchor.replaceWith(entry.host)
+          }
+          const scan = (scope) => {
+            for (const anchor of scope.querySelectorAll('a[href^="dsh-session:"]')) upgrade(anchor)
+          }
+          const observer = new MutationObserver((records) => {
+            for (const record of records) {
+              for (const added of record.addedNodes) {
+                if (added.nodeType !== 1) continue
+                if (added.matches?.('a[href^="dsh-session:"]')) upgrade(added)
+                else scan(added)
+              }
+            }
+          })
+          observer.observe(document.body, { childList: true, subtree: true })
+          scan(document.body)
+          ctx.effect(() => () => { observer.disconnect(); for (const entry of mounted) entry.dispose() }, 'session-mention: assistant anchors')
+        }
 
         const inputTriggers = ctx.get('inputTriggers')
         ctx.effect(() => inputTriggers.registerSource(source), 'session-mention: source')
