@@ -42,7 +42,13 @@ window.__ModuleLoader__.load({
 .dshsm-cardVal{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dshsm-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:var(--dsw-alias-label-tertiary)}
 .dshsm-dotOn{background:var(--dsw-alias-label-success,#3fb950)}
-.dshsm-assistantMention{display:inline-flex;vertical-align:baseline}
+/* Markdown-rendered session mentions: the shipped anchor becomes the same chip as the composer one.
+   The href scheme is the key, so the rule survives class renames. The globe svg is hidden and the
+   hash marker is prepended; the chip's own look comes from the same values as .dshsm-chip. */
+a[href^="dsh-session:"]{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:1px 8px 1px 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font:inherit;text-decoration:none;cursor:pointer;vertical-align:baseline;line-height:20px}
+a[href^="dsh-session:"]:hover{border-color:var(--dsw-alias-border-l2);text-decoration:none}
+a[href^="dsh-session:"] > svg{display:none}
+a[href^="dsh-session:"]::before{content:"#";color:var(--dsw-alias-label-tertiary);font-weight:600}
 .dshsm-hint{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary)}
 `
     const CSS_ID = '@local/dsh-session-mention/styles'
@@ -257,39 +263,70 @@ window.__ModuleLoader__.load({
           inject: () => ({ openSession, list, t }),
         }, SessionMentionChip))
 
-        // ---- assistant-authored mentions ----
-        // The markdown renderer in assistant text does not run the user-text rules. It renders the
-        // wire mention as a plain <a href="dsh-session:..."> with no click handler. This upgrade finds
-        // those anchors and mounts the same chip in their place. It keys on the href scheme, so a
-        // DSH upgrade that renames a class does not break it.
+        // ---- markdown-rendered mentions (assistant replies, context rows, briefs) ----
+        // The markdown renderer emits the wire mention as a plain <a href="dsh-session:..."> with a
+        // globe link icon and no click handler. Those anchors belong to a React tree this plugin does
+        // not own, so replacing the node would be undone on the next render. Instead the anchor itself
+        // becomes the chip: CSS on the href scheme supplies the pill, hides the globe, and adds the `#`
+        // marker; a hover card and the click are attached by delegation. Keys on the href scheme, so a
+        // class rename in an upgrade cannot break it.
         if (typeof document !== 'undefined') {
-          const mounted = [] // { host, dispose }, one per upgraded anchor
-          const upgrade = (anchor) => {
-            if (anchor.dataset.dshsmUpgraded === '1') return
-            let id
-            try { id = decodeId(anchor.getAttribute('href')) } catch { return }
-            anchor.dataset.dshsmUpgraded = '1'
-            const text = anchor.textContent || ''
-            const chip = jsx(SessionMentionChip, { node: { data: { sessionId: id, label: unescapeLabel(text) } }, raw: text, openSession, list, t })
-            const entry = mountChip(chip)
-            mounted.push(entry)
-            anchor.replaceWith(entry.host)
+          const SELECTOR = 'a[href^="dsh-session:"]'
+          // The markdown renderer normalizes the URL, and that can corrupt a base64url payload (a
+          // sequence like "2f" is read as a percent escape). So the href is only a hint: use it when it
+          // decodes to a session the list knows, and otherwise resolve the visible title instead.
+          const resolveAnchor = (anchor) => {
+            const snapshot = list.getSnapshot()
+            let fromHref = null
+            try { fromHref = decodeId(anchor.getAttribute('href')) } catch { fromHref = null }
+            if (fromHref !== null && snapshot.byId[fromHref] !== undefined) return fromHref
+            return titleLookup.resolve(unescapeLabel(anchor.textContent || ''))
           }
-          const scan = (scope) => {
-            for (const anchor of scope.querySelectorAll('a[href^="dsh-session:"]')) upgrade(anchor)
+          const card = { host: null, dispose: null, timer: null }
+          const hideCard = () => {
+            clearTimeout(card.timer)
+            card.dispose?.()
+            card.dispose = null
+            card.host = null
           }
-          const observer = new MutationObserver((records) => {
-            for (const record of records) {
-              for (const added of record.addedNodes) {
-                if (added.nodeType !== 1) continue
-                if (added.matches?.('a[href^="dsh-session:"]')) upgrade(added)
-                else scan(added)
-              }
-            }
-          })
-          observer.observe(document.body, { childList: true, subtree: true })
-          scan(document.body)
-          ctx.effect(() => () => { observer.disconnect(); for (const entry of mounted) entry.dispose() }, 'session-mention: assistant anchors')
+          const showCard = (anchor) => {
+            const sessionId = resolveAnchor(anchor)
+            const label = unescapeLabel(anchor.textContent || '')
+            hideCard()
+            const entry = mountChip(jsx(SessionCard, { rect: anchor.getBoundingClientRect(), summary: sessionId === null ? undefined : list.getSnapshot().byId[sessionId], label, t }))
+            card.dispose = entry.dispose
+            card.host = entry.host
+          }
+          const onOver = (event) => {
+            const anchor = event.target.closest?.(SELECTOR)
+            if (anchor === undefined || anchor === null) return
+            clearTimeout(card.timer)
+            card.timer = setTimeout(() => showCard(anchor), 350)
+          }
+          const onOut = (event) => {
+            const anchor = event.target.closest?.(SELECTOR)
+            if (anchor === undefined || anchor === null) return
+            // Keep the card when the pointer moves onto it; hide it otherwise.
+            card.timer = setTimeout(() => { if (!card.host?.matches(':hover')) hideCard() }, 120)
+          }
+          const onClick = (event) => {
+            const anchor = event.target.closest?.(SELECTOR)
+            if (anchor === undefined || anchor === null) return
+            const sessionId = resolveAnchor(anchor)
+            if (sessionId === null) return
+            event.preventDefault()
+            hideCard()
+            openSession(sessionId)
+          }
+          document.addEventListener('mouseover', onOver)
+          document.addEventListener('mouseout', onOut)
+          document.addEventListener('click', onClick)
+          ctx.effect(() => () => {
+            document.removeEventListener('mouseover', onOver)
+            document.removeEventListener('mouseout', onOut)
+            document.removeEventListener('click', onClick)
+            hideCard()
+          }, 'session-mention: markdown anchors')
         }
 
         const inputTriggers = ctx.get('inputTriggers')
