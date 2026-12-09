@@ -163,17 +163,20 @@ window.__ModuleLoader__.load({
 
     /** `main` panel occupant: opens the Dispatcher conversation as soon as it mounts. */
     function DispatcherRedirect({ open, t }) {
-      const [failed, setFailed] = useState(false)
+      const [error, setError] = useState(null)
       useLayoutEffect(() => {
         let alive = true
-        open().catch((error) => {
-          console.error('[dispatcher] open failed:', error)
-          if (alive) setFailed(true)
+        open().catch((err) => {
+          console.error('[dispatcher] open failed:', err)
+          if (alive) setError(err instanceof Error ? err.message : String(err))
         })
         return () => { alive = false }
       }, [open])
-      if (!failed) return null
-      return jsx('p', { className: 'dshdp-panelHint' }, t('unavailable'))
+      if (error === null) return null
+      return jsxs('div', { className: 'dshdp-panelHint', role: 'alert', children: [
+        jsx('p', { children: t('unavailable') }),
+        jsx('pre', { className: 'dshdp-status', children: error }),
+      ] })
     }
 
     /** Provider + model (+ effort) selects for one route; `value` is {provider, model, reasoningEffort?} | null. */
@@ -197,15 +200,18 @@ window.__ModuleLoader__.load({
         onChange(next === '' ? base : { ...base, reasoningEffort: next })
       }
       return jsxs(React.Fragment, { children: [
-        jsx('select', { className: 'dshdp-select', 'aria-label': t('provider'), value: provider, disabled, onChange: e => setProvider(e.target.value) },
-          jsx('option', { value: '' }, t('unset')),
-          groups.map(g => jsx('option', { key: g.id, value: g.id }, g.name))),
-        jsx('select', { className: 'dshdp-select', 'aria-label': t('model'), value: model, disabled: disabled || group === undefined, onChange: e => setModel(e.target.value) },
-          jsx('option', { value: '' }, group === undefined ? '—' : t('unset')),
-          (group?.models ?? []).map(m => jsx('option', { key: m.id, value: m.id }, m.name))),
-        jsx('select', { className: 'dshdp-select', 'aria-label': t('effort'), value: value?.reasoningEffort ?? '', disabled: disabled || model === '' || efforts.length === 0, onChange: e => setEffort(e.target.value) },
-          jsx('option', { value: '' }, t('effortDefault')),
-          efforts.map(e => jsx('option', { key: e.id, value: e.id }, e.name))),
+        jsxs('select', { className: 'dshdp-select', 'aria-label': t('provider'), value: provider, disabled, onChange: e => setProvider(e.target.value), children: [
+          jsx('option', { value: '', children: t('unset') }),
+          ...groups.map(g => jsx('option', { key: g.id, value: g.id, children: g.name })),
+        ] }),
+        jsxs('select', { className: 'dshdp-select', 'aria-label': t('model'), value: model, disabled: disabled || group === undefined, onChange: e => setModel(e.target.value), children: [
+          jsx('option', { value: '', children: group === undefined ? '—' : t('unset') }),
+          ...(group?.models ?? []).map(m => jsx('option', { key: m.id, value: m.id, children: m.name })),
+        ] }),
+        jsxs('select', { className: 'dshdp-select', 'aria-label': t('effort'), value: value?.reasoningEffort ?? '', disabled: disabled || model === '' || efforts.length === 0, onChange: e => setEffort(e.target.value), children: [
+          jsx('option', { value: '', children: t('effortDefault') }),
+          ...efforts.map(e => jsx('option', { key: e.id, value: e.id, children: e.name })),
+        ] }),
       ] })
     }
 
@@ -272,22 +278,22 @@ window.__ModuleLoader__.load({
         }
       }, [draft, form, snapshot.revision])
 
-      if (snapshot.status === 'loading') return jsx('p', { className: 'dshdp-message' }, t('loading'))
-      if (!ready) return jsx('p', { className: 'dshdp-message' }, t('unavailable'))
+      if (snapshot.status === 'loading') return jsx('p', { className: 'dshdp-message', children: t('loading') })
+      if (!ready) return jsx('p', { className: 'dshdp-message', children: t('unavailable') })
 
       const currentSession = value.currentSessionId || ''
       const writable = snapshot.writable !== false
 
       return jsxs('section', { className: 'dshdp-section', children: [
-        jsx('h3', null, t('title')),
-        jsx('p', { className: 'dshdp-lead' }, t('description')),
+        jsx('h3', { children: t('title') }),
+        jsx('p', { className: 'dshdp-lead', children: t('description') }),
 
         jsxs('div', { className: 'dshdp-block', children: [
           jsxs('div', { className: 'dshdp-blockHead', children: [
-            jsx('strong', null, t('session')),
-            jsx('p', { className: 'dshdp-hint' }, t('sessionHint')),
+            jsx('strong', { children: t('session') }),
+            jsx('p', { className: 'dshdp-hint', children: t('sessionHint') }),
           ] }),
-          jsx('p', { className: 'dshdp-status' }, currentSession === '' ? t('notCreated') : `${t('session')}: ${currentSession}`),
+          jsx('p', { className: 'dshdp-status', children: currentSession === '' ? t('notCreated') : `${t('session')}: ${currentSession}` }),
           jsxs('div', { className: 'dshdp-actions', children: [
             jsx('button', {
               type: 'button', className: 'dshdp-btn', 'data-primary': true, disabled: busy !== null,
@@ -295,7 +301,8 @@ window.__ModuleLoader__.load({
                 setBusy('open')
                 actions.open().catch(e => console.error('[dispatcher] open failed:', e)).finally(() => setBusy(null))
               },
-            }, busy === 'open' ? t('loading') : t('open')),
+              children: busy === 'open' ? t('loading') : t('open'),
+            }),
             jsx('button', {
               type: 'button', className: 'dshdp-btn', 'data-danger': confirmClear ? 'true' : undefined, disabled: busy !== null,
               onClick: async () => {
@@ -303,38 +310,41 @@ window.__ModuleLoader__.load({
                 setConfirmClear(false); setBusy('clear')
                 try { await actions.clear(); setFlash('saved') } catch (error) { console.error('[dispatcher] clear failed:', error); setFlash('saveFailed') } finally { setBusy(null) }
               },
-            }, busy === 'clear' ? t('clearing') : confirmClear ? t('clearConfirm') : t('clear')),
+              children: busy === 'clear' ? t('clearing') : confirmClear ? t('clearConfirm') : t('clear'),
+            }),
           ] }),
         ] }),
 
         jsxs('div', { className: 'dshdp-block', children: [
           jsxs('div', { className: 'dshdp-blockHead', children: [
-            jsx('strong', null, t('planning')),
-            jsx('p', { className: 'dshdp-hint' }, t('planningHint')),
+            jsx('strong', { children: t('planning') }),
+            jsx('p', { className: 'dshdp-hint', children: t('planningHint') }),
           ] }),
-          draft === null ? jsx('p', { className: 'dshdp-message' }, t('loading')) : jsx(RouteSelect, { id: 'planning', catalog, value: draft.planning, disabled: !writable || busy !== null, onChange: next => setDraft(d => ({ ...d, planning: next })), t }),
+          draft === null
+            ? jsx('p', { className: 'dshdp-message', children: t('loading') })
+            : jsx(RouteSelect, { id: 'planning', catalog, value: draft.planning, disabled: !writable || busy !== null, onChange: next => setDraft(d => ({ ...d, planning: next })), t }),
         ] }),
 
         jsxs('div', { className: 'dshdp-block', children: [
           jsxs('div', { className: 'dshdp-blockHead', children: [
-            jsx('strong', null, t('modes')),
-            jsx('p', { className: 'dshdp-hint' }, t('modesHint')),
+            jsx('strong', { children: t('modes') }),
+            jsx('p', { className: 'dshdp-hint', children: t('modesHint') }),
           ] }),
-          catalog.loaded && catalog.groups.length === 0 ? jsx('p', { className: 'dshdp-message' }, t('noModels')) : null,
+          catalog.loaded && catalog.groups.length === 0 ? jsx('p', { className: 'dshdp-message', children: t('noModels') }) : null,
           ...MODES.map(mode => jsxs('div', { className: 'dshdp-row', key: mode, children: [
             jsxs('div', { className: 'dshdp-rowHead', children: [
-              jsx('strong', null, t(`mode.${mode}`)),
-              jsx('span', null, t(`hint.${mode}`)),
+              jsx('strong', { children: t(`mode.${mode}`) }),
+              jsx('span', { children: t(`hint.${mode}`) }),
             ] }),
             draft === null ? null : jsx(RouteSelect, { id: `mode-${mode}`, catalog, value: draft.modes[mode] ?? null, disabled: !writable || busy !== null, onChange: next => setDraft(d => ({ ...d, modes: { ...d.modes, [mode]: next } })), t }),
           ] })),
         ] }),
 
         jsxs('div', { className: 'dshdp-actions', children: [
-          jsx('button', { type: 'button', className: 'dshdp-btn', 'data-primary': true, disabled: busy !== null || !dirty || !writable, onClick: save }, t('save')),
-          dirty && busy === null ? jsx('span', { className: 'dshdp-flash' }, t('dirty')) : null,
-          flash === 'saved' ? jsx('span', { className: 'dshdp-flash', role: 'status' }, t('saved')) : null,
-          flash === 'saveFailed' ? jsx('span', { className: 'dshdp-flash', role: 'alert' }, t('saveFailed')) : null,
+          jsx('button', { type: 'button', className: 'dshdp-btn', 'data-primary': true, disabled: busy !== null || !dirty || !writable, onClick: save, children: t('save') }),
+          dirty && busy === null ? jsx('span', { className: 'dshdp-flash', children: t('dirty') }) : null,
+          flash === 'saved' ? jsx('span', { className: 'dshdp-flash', role: 'status', children: t('saved') }) : null,
+          flash === 'saveFailed' ? jsx('span', { className: 'dshdp-flash', role: 'alert', children: t('saveFailed') }) : null,
         ] }),
       ] })
     }
@@ -360,35 +370,38 @@ window.__ModuleLoader__.load({
         const form = ctx.configForms.get(SETTINGS_NS)
 
         // ---- Dispatcher session lifecycle (browser-owned pointer in settings) ----
+        // Fail-safe order: create -> open the conversation -> bookkeeping (title, pointer).
+        // Bookkeeping never blocks or breaks the open; failures are surfaced in the console.
         const createDispatcherSession = async (id) => {
           const sessionId = await ctx.sessions.create({ sessionId: id, agentPreset: PRESET_ID })
-          try {
-            await ctx.sessions.using(sessionId, { source: 'dispatcher' }, ref => ref.binding.session.rename(t('title')))
-          } catch (error) {
-            // A title failure must not block the session; the sidebar will derive one.
-            console.warn('[dispatcher] could not title the session:', error)
-          }
+          void ctx.remote.session.rename({ sessionId, title: t('title') }).then((result) => {
+            if (!result.ok) console.warn('[dispatcher] could not title the session:', result.error.code, result.error.message)
+          }).catch((error) => console.warn('[dispatcher] could not title the session:', error))
           return sessionId
         }
+        const writePointer = sessionId => form.set('currentSessionId', sessionId)
+          .then((ok) => { if (!ok) console.warn('[dispatcher] currentSessionId write was refused'); return ok })
+          .catch((error) => { console.warn('[dispatcher] currentSessionId write failed:', error); return false })
         const openDispatcher = async () => {
+          // Pointer first; fall back to the fixed-id session already in the list, so a failed
+          // pointer write can never mint a fresh session when the Dispatcher already exists.
           const current = form.getSnapshot().value?.currentSessionId
-          let sessionId = current
-          if (!sessionId) {
-            sessionId = await createDispatcherSession(DEFAULT_SESSION_ID)
-            await form.set('currentSessionId', sessionId)
-          }
+            || ctx.sessions.list.getSnapshot().byId[DEFAULT_SESSION_ID]?.id
+          if (current) { ctx.uiWorkspace.openSession(current); return current }
+          const sessionId = await createDispatcherSession(DEFAULT_SESSION_ID)
           ctx.uiWorkspace.openSession(sessionId)
+          void writePointer(sessionId)
           return sessionId
         }
         const clearDispatcher = async () => {
           const previous = form.getSnapshot().value?.currentSessionId
           const sessionId = await createDispatcherSession(`${DEFAULT_SESSION_ID}-${Date.now().toString(36)}`)
-          // Repoint first: the Host's archive guard protects only the current Dispatcher session.
-          await form.set('currentSessionId', sessionId)
+          ctx.uiWorkspace.openSession(sessionId)
+          // Repoint before archiving: the Host's archive guard protects only the current Dispatcher session.
+          await writePointer(sessionId)
           if (previous && previous !== sessionId) {
             try { await ctx.uiWorkspace.archiveSession(previous) } catch (error) { console.warn('[dispatcher] could not archive the previous conversation:', error) }
           }
-          ctx.uiWorkspace.openSession(sessionId)
           return sessionId
         }
 
