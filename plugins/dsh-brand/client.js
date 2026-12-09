@@ -26,12 +26,19 @@ window.__ModuleLoader__.load({
     const CSS = `
 .dshbrand-mark{display:inline-block;vertical-align:middle;color:inherit}
 .dshbrand-hero{display:inline-flex;align-items:center;justify-content:center}
+/* Entrance (hero only): the strokes draw in, the plus pops in. */
 .dshbrand-hero .dshbrand-stroke{stroke-dasharray:20;stroke-dashoffset:20;animation:dshbrand-draw .5s var(--ds-ease-in-out,ease-out) forwards}
 .dshbrand-hero .dshbrand-stroke:nth-child(2){animation-delay:.12s}
-.dshbrand-hero .dshbrand-plus{opacity:0;transform-origin:55.5px 25.5px;animation:dshbrand-pop .35s .45s var(--ds-ease-in-out,ease-out) forwards}
+.dshbrand-hero .dshbrand-plusPop{opacity:0;transform-origin:55.5px 25.5px;animation:dshbrand-pop .35s .45s var(--ds-ease-in-out,ease-out) forwards}
+/* Loop (hero only): the slashes lean and settle while the plus keeps spinning. */
+.dshbrand-hero .dshbrand-strokes{transform-box:view-box;transform-origin:45.6px 18.5px;animation:dshbrand-sway 4.8s 1s ease-in-out infinite}
+.dshbrand-hero .dshbrand-plusSpin{transform-box:view-box;transform-origin:55.5px 25.5px;animation:dshbrand-spin 2.6s .8s ease-in-out infinite}
+@media (hover:hover){.dshbrand-hero:hover .dshbrand-plusSpin{animation-duration:1.1s}.dshbrand-hero:hover .dshbrand-strokes{animation-duration:2.4s}}
 @keyframes dshbrand-draw{to{stroke-dashoffset:0}}
 @keyframes dshbrand-pop{0%{opacity:0;transform:scale(.4)}70%{opacity:1;transform:scale(1.18)}100%{opacity:1;transform:scale(1)}}
-@media (prefers-reduced-motion: reduce){.dshbrand-hero .dshbrand-stroke,.dshbrand-hero .dshbrand-plus{animation:none;stroke-dashoffset:0;opacity:1;transform:none}}
+@keyframes dshbrand-sway{0%,58%,100%{transform:skewX(0deg)}22%{transform:skewX(-11deg)}40%{transform:skewX(7deg)}}
+@keyframes dshbrand-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.dshbrand-hero .dshbrand-stroke,.dshbrand-hero .dshbrand-plusPop,.dshbrand-hero .dshbrand-strokes,.dshbrand-hero .dshbrand-plusSpin{animation:none;stroke-dashoffset:0;opacity:1;transform:none}}
 `
     const CSS_ID = '@local/dsh-brand/styles'
     if (typeof document !== 'undefined' && document.querySelector(`style[data-plugin-css=${JSON.stringify(CSS_ID)}]`) === null) {
@@ -44,14 +51,15 @@ window.__ModuleLoader__.load({
 
     /** The mark. Geometry is traced from the source artwork's pixels (viewBox is tight around it). */
     function Mark({ size = 24, ink = 'currentColor', className = 'dshbrand-mark', animate = false }) {
-      const height = size
-      const width = Math.round(size * 23 / 22)
+      const hero = animate ? ' dshbrand-hero' : ''
       return jsx('svg', {
-        className, width, height, viewBox: '37 8 23 22', 'aria-hidden': 'true', focusable: 'false',
+        className: className + hero, width: Math.round(size * 23 / 22), height: size, viewBox: '37 8 23 22', 'aria-hidden': 'true', focusable: 'false',
         children: [
-          jsx('path', { className: animate ? 'dshbrand-stroke' : undefined, d: 'M46.6 10.4 39.6 26.6', stroke: ink, strokeWidth: 2.6, strokeLinecap: 'round', fill: 'none' }),
-          jsx('path', { className: animate ? 'dshbrand-stroke' : undefined, d: 'M51.6 10.4 44.6 26.6', stroke: ink, strokeWidth: 2.6, strokeLinecap: 'round', fill: 'none' }),
-          jsx('path', { className: animate ? 'dshbrand-plus' : undefined, d: 'M55.5 22.8v5.4M52.8 25.5h5.4', stroke: CORAL, strokeWidth: 2, strokeLinecap: 'round', fill: 'none' }),
+          jsx('g', { className: 'dshbrand-strokes', children: [
+            jsx('path', { className: animate ? 'dshbrand-stroke' : undefined, d: 'M46.6 10.4 39.6 26.6', stroke: ink, strokeWidth: 2.6, strokeLinecap: 'round', fill: 'none' }),
+            jsx('path', { className: animate ? 'dshbrand-stroke' : undefined, d: 'M51.6 10.4 44.6 26.6', stroke: ink, strokeWidth: 2.6, strokeLinecap: 'round', fill: 'none' }),
+          ] }),
+          jsx('g', { className: animate ? 'dshbrand-plusPop' : undefined, children: jsx('path', { className: animate ? 'dshbrand-plusSpin' : undefined, d: 'M55.5 22.8v5.4M52.8 25.5h5.4', stroke: CORAL, strokeWidth: 2, strokeLinecap: 'round', fill: 'none' }) }),
         ],
       })
     }
@@ -65,7 +73,8 @@ window.__ModuleLoader__.load({
     }
 
     function HeroMark({ size = 34, className }) {
-      return jsx('span', { className: className ?? 'dshbrand-hero', children: jsx(Mark, { size, animate: true, className: 'dshbrand-mark dshbrand-hero' }) })
+      // The shell's className (its old fish styling) goes on the wrapper; the mark carries the animation classes.
+      return jsx('span', { className, children: jsx(Mark, { size, animate: true }) })
     }
 
     // ---- favicon: explicit ink per colour scheme (currentColor does not apply to a document icon) ----
