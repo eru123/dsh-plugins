@@ -12,10 +12,15 @@
  *     created and whenever the setting changes (never through `session.selectModel`, which would
  *     also rewrite the deployment default for new sessions).
  */
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 
 export const SETTINGS_NS = 'dispatcher'
+
+/** Default working directory for dispatched tasks: /apps when present, otherwise the home directory. */
+export const DEFAULT_CWD = existsSync('/apps') ? '/apps' : homedir()
 
 /** Canonical task modes. The settings page maps each to a provider/model; the dispatch tool names them. */
 export const MODES = ['smart', 'fast', 'instant', 'coding', 'writing', 'analysis', 'research', 'review']
@@ -44,6 +49,8 @@ export default class Dispatcher extends Service {
     planningEffort: z.string().default('').volatile(),
     /** Task modes -> model routes used when dispatching. */
     modes: z.array(Route).default([]).volatile(),
+    /** Working directory dispatched tasks default to when no cwd is given; the Dispatcher session itself is created here. */
+    defaultWorkingDir: z.string().default(DEFAULT_CWD).volatile(),
   })
 
   constructor(ctx, config) {
@@ -91,6 +98,11 @@ export default class Dispatcher extends Service {
     const route = this.config.modes.get().find(m => m.id === id)
     if (route === undefined || route.provider === '' || route.model === '') return undefined
     return { provider: route.provider, model: route.model, ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}) }
+  }
+
+  /** Configured default working directory for dispatched tasks (always set; schema default). */
+  defaultCwd() {
+    return this.config.defaultWorkingDir.get()
   }
 
   /** All configured mode routes (for diagnostics/prompt context). */

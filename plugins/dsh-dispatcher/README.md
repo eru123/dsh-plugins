@@ -55,3 +55,15 @@ Unpatched, the row still works but can be unpinned like any other panel.
 3. Ask it to plan something and dispatch: e.g. *"Plan a login rate limiter for /apps/sphere and run a quick ghost review of the auth module first."*
 4. Settings → Dispatcher: map **smart** and **fast** to models, set a planning model, Save. Dispatch again and watch the receiving session's model.
 5. *Clear / start fresh*: the old conversation is archived, a fresh Dispatcher opens.
+
+## Troubleshooting
+
+- **Preset shows as broken / seat falls back to Standard mode.** Check the roster diagnostic:
+  `tool-dispatch (...): runner.execute.call is not a function` means `ctx.effect` was called with
+  the label first. Cordis's signature is `ctx.effect(execute, label?)`.
+- **`set_bundle` reports `restart-required` (`unmanaged-plugin`).** A live Dispatcher agent composes
+  the preset's child plugins outside the plugin list, so the bundle cannot be toggled while that
+  agent is resident. Release the session (close the GUI tab or wait for eviction) and retry the toggle.
+- **Composer inert with "Choose a workspace to start".** The hero only activates for a session that
+  belongs to a workspace. The plugin registers the default working directory as a workspace and
+  rotates a blank session that sits outside it; a blank session in another directory is rotated too.

@@ -57,6 +57,8 @@ window.__ModuleLoader__.load({
       loading: 'Loading…',
       unavailable: 'Dispatcher settings are unavailable on this Host.',
       noModels: 'No models are available.',
+      workdir: 'Default working directory',
+      workdirHint: 'Where dispatched tasks run when the Dispatcher does not name a directory for them, and where the Dispatcher session itself lives. It picks a project per task; you set the fallback here.',
       'mode.smart': 'Smart',
       'mode.fast': 'Fast',
       'mode.instant': 'Instant',
@@ -103,6 +105,8 @@ window.__ModuleLoader__.load({
       loading: '加载中…',
       unavailable: '此 Host 上无法使用调度器设置。',
       noModels: '没有可用的模型。',
+      workdir: '默认工作目录',
+      workdirHint: '调度器分派任务但未指定目录时的运行位置，也是调度器会话本身所在的目录。它会为每个任务选择项目；这里设置的是兜底值。',
       'mode.smart': '智能',
       'mode.fast': '快速',
       'mode.instant': '即时',
@@ -146,6 +150,12 @@ window.__ModuleLoader__.load({
 .dshdp-flash{font-size:12px;color:var(--dsw-alias-label-secondary)}
 .dshdp-message{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px}
 .dshdp-panelHint{padding:24px;color:var(--dsw-alias-label-tertiary);font-size:13px}
+.dshdp-input{box-sizing:border-box;width:100%;min-width:0;height:30px;padding:0 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;font-size:12px}
+.dshdp-input:disabled{opacity:.55}
+/* The Dispatcher has no workspace of its own and must keep its preset: hide both pickers while it is the current session. */
+[data-dsh-dispatcher] [data-slot="conversation.hero.agentPreset"],
+[data-dsh-dispatcher] [data-slot="conversation.composer"] button[aria-haspopup="menu"][class*="_workspace"],
+[data-dsh-dispatcher] [class*="heroWorkspaceRow"]{display:none !important}
 `
     const CSS_ID = '@local/dsh-dispatcher/styles'
     if (typeof document !== 'undefined' && document.querySelector(`style[data-plugin-css=${JSON.stringify(CSS_ID)}]`) === null) {
@@ -177,6 +187,20 @@ window.__ModuleLoader__.load({
         jsx('p', { children: t('unavailable') }),
         jsx('pre', { className: 'dshdp-status', children: error }),
       ] })
+    }
+
+    /** Marks the document while the Dispatcher is the current session so scoped CSS can hide its pickers. Renders nothing. */
+    function DispatcherComposerGuard({ sessionId, form, isDispatcher }) {
+      // Re-render when settings load or change: the pointer may name the Dispatcher only after the mirror settles.
+      React.useSyncExternalStore(fn => form.subscribe(fn), () => form.getSnapshot())
+      const dispatcher = isDispatcher(sessionId)
+      useEffect(() => {
+        if (!dispatcher || sessionId === undefined) return
+        const root = document.documentElement
+        root.setAttribute('data-dsh-dispatcher', sessionId)
+        return () => { if (root.getAttribute('data-dsh-dispatcher') === sessionId) root.removeAttribute('data-dsh-dispatcher') }
+      }, [sessionId, dispatcher, isDispatcher])
+      return null
     }
 
     /** Provider + model (+ effort) selects for one route; `value` is {provider, model, reasoningEffort?} | null. */
@@ -228,6 +252,7 @@ window.__ModuleLoader__.load({
         if (!ready) return
         if (draft !== null && seededRev === snapshot.revision) return
         setDraft({
+          workdir: value.defaultWorkingDir ?? '',
           planning: value.planningProvider && value.planningModel
             ? { provider: value.planningProvider, model: value.planningModel, ...(value.planningEffort ? { reasoningEffort: value.planningEffort } : {}) }
             : null,
@@ -249,6 +274,7 @@ window.__ModuleLoader__.load({
       const dirty = useMemo(() => {
         if (!ready || draft === null) return false
         const current = {
+          workdir: value.defaultWorkingDir ?? '',
           planning: value.planningProvider && value.planningModel
             ? { provider: value.planningProvider, model: value.planningModel, reasoningEffort: value.planningEffort || undefined }
             : null,
@@ -264,6 +290,7 @@ window.__ModuleLoader__.load({
           const planning = draft.planning
           const modes = Object.entries(draft.modes).map(([id, route]) => ({ id, provider: route.provider, model: route.model, ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}) }))
           const ok = await form.mutate([
+            { op: 'set', path: ['defaultWorkingDir'], value: draft.workdir.trim() },
             { op: 'set', path: ['planningProvider'], value: planning?.provider ?? '' },
             { op: 'set', path: ['planningModel'], value: planning?.model ?? '' },
             { op: 'set', path: ['planningEffort'], value: planning?.reasoningEffort ?? '' },
@@ -317,6 +344,16 @@ window.__ModuleLoader__.load({
 
         jsxs('div', { className: 'dshdp-block', children: [
           jsxs('div', { className: 'dshdp-blockHead', children: [
+            jsx('strong', { children: t('workdir') }),
+            jsx('p', { className: 'dshdp-hint', children: t('workdirHint') }),
+          ] }),
+          draft === null
+            ? jsx('p', { className: 'dshdp-message', children: t('loading') })
+            : jsx('input', { className: 'dshdp-input', 'aria-label': t('workdir'), value: draft.workdir, spellCheck: false, disabled: !writable || busy !== null, onChange: e => setDraft(d => ({ ...d, workdir: e.target.value })) }),
+        ] }),
+
+        jsxs('div', { className: 'dshdp-block', children: [
+          jsxs('div', { className: 'dshdp-blockHead', children: [
             jsx('strong', { children: t('planning') }),
             jsx('p', { className: 'dshdp-hint', children: t('planningHint') }),
           ] }),
@@ -355,6 +392,7 @@ window.__ModuleLoader__.load({
         if (route && route.provider && route.model) modes[id] = { provider: route.provider, model: route.model, ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}) }
       }
       return {
+        workdir: draft.workdir,
         planning: draft.planning && draft.planning.provider && draft.planning.model
           ? { provider: draft.planning.provider, model: draft.planning.model, ...(draft.planning.reasoningEffort ? { reasoningEffort: draft.planning.reasoningEffort } : {}) }
           : null,
@@ -363,7 +401,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'remote', 'remote.session', 'sessions', 'uiWorkspace', 'configForms'],
+      inject: ['slots', 'locale', 'remote', 'remote.session', 'sessions', 'workspaces', 'uiWorkspace', 'configForms'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'dispatcher: dictionaries')
         const t = ctx.locale.bind(NS)
@@ -372,8 +410,35 @@ window.__ModuleLoader__.load({
         // ---- Dispatcher session lifecycle (browser-owned pointer in settings) ----
         // Fail-safe order: create -> open the conversation -> bookkeeping (title, pointer).
         // Bookkeeping never blocks or breaks the open; failures are surfaced in the console.
+        const settingsValue = () => form.getSnapshot().value
+        const listById = () => ctx.sessions.list.getSnapshot().byId
+        // The Dispatcher is whichever session the pointer names; before the pointer is written (or if
+        // that write is refused) the fixed-id session stands in, so it still gets its pickers hidden.
+        // The live id is set synchronously when the Dispatcher is created or opened, so the composer guard can
+        // recognise the session before the (asynchronous) settings pointer write lands.
+        let liveDispatcherId
+        const knownDispatcherId = () => liveDispatcherId || settingsValue()?.currentSessionId || listById()[DEFAULT_SESSION_ID]?.id
+        const isDispatcherSession = (id) => id !== undefined && id === (knownDispatcherId() ?? DEFAULT_SESSION_ID)
+        const archiveQuietly = async (id) => {
+          try { await ctx.uiWorkspace.archiveSession(id) } catch (error) { console.warn('[dispatcher] could not archive the previous conversation:', error) }
+        }
+        // The blank-session hero keeps its composer inert until the session belongs to a workspace, so the
+        // Dispatcher's default directory is registered as one (reusing a workspace with the same path).
+        const normalizePath = (path) => path.replace(/\\/g, '/').replace(/\/+$/, '')
+        const ensureWorkspace = async (path) => {
+          const items = ctx.workspaces.list.getSnapshot().items ?? []
+          const existing = items.find(workspace => normalizePath(workspace.path) === normalizePath(path))
+          if (existing !== undefined) return existing.workspaceId
+          try { return (await ctx.workspaces.create({ path })).workspaceId } catch (error) { console.warn('[dispatcher] could not register the working directory as a workspace:', error); return undefined }
+        }
         const createDispatcherSession = async (id) => {
-          const sessionId = await ctx.sessions.create({ sessionId: id, agentPreset: PRESET_ID })
+          const cwd = settingsValue()?.defaultWorkingDir
+          const workspaceId = cwd ? await ensureWorkspace(cwd) : undefined
+          const sessionId = await ctx.sessions.create({
+            sessionId: id, agentPreset: PRESET_ID,
+            ...(workspaceId !== undefined ? { workspaceId } : cwd ? { cwd } : {}),
+          })
+          liveDispatcherId = sessionId
           void ctx.remote.session.rename({ sessionId, title: t('title') }).then((result) => {
             if (!result.ok) console.warn('[dispatcher] could not title the session:', result.error.code, result.error.message)
           }).catch((error) => console.warn('[dispatcher] could not title the session:', error))
@@ -383,25 +448,36 @@ window.__ModuleLoader__.load({
           .then((ok) => { if (!ok) console.warn('[dispatcher] currentSessionId write was refused'); return ok })
           .catch((error) => { console.warn('[dispatcher] currentSessionId write failed:', error); return false })
         const openDispatcher = async () => {
-          // Pointer first; fall back to the fixed-id session already in the list, so a failed
-          // pointer write can never mint a fresh session when the Dispatcher already exists.
-          const current = form.getSnapshot().value?.currentSessionId
-            || ctx.sessions.list.getSnapshot().byId[DEFAULT_SESSION_ID]?.id
-          if (current) { ctx.uiWorkspace.openSession(current); return current }
-          const sessionId = await createDispatcherSession(DEFAULT_SESSION_ID)
-          ctx.uiWorkspace.openSession(sessionId)
-          void writePointer(sessionId)
-          return sessionId
-        }
-        const clearDispatcher = async () => {
-          const previous = form.getSnapshot().value?.currentSessionId
-          const sessionId = await createDispatcherSession(`${DEFAULT_SESSION_ID}-${Date.now().toString(36)}`)
+          // Fail-safe order: create -> open the conversation -> bookkeeping (title, pointer).
+          const pointer = settingsValue()?.currentSessionId
+          const wantCwd = settingsValue()?.defaultWorkingDir
+          // The hero composer only activates for a session that belongs to a workspace, so make sure
+          // the default directory is one before judging the current session.
+          if (wantCwd) await ensureWorkspace(wantCwd)
+          const fixed = listById()[DEFAULT_SESSION_ID]
+          const items = ctx.workspaces.list.getSnapshot().items ?? []
+          // A blank session with no history is replaced when it sits in another directory, or when it is
+          // outside the default directory's workspace (which would leave the composer inert). Only when
+          // that workspace exists: a failed registration must not start a rotation loop.
+          const isStale = (summary) => summary !== undefined && summary.blank === true && wantCwd !== undefined && (
+            (summary.cwd !== undefined && summary.cwd !== wantCwd)
+            || (items.some(workspace => normalizePath(workspace.path) === normalizePath(wantCwd)) && !items.some(workspace => workspace.sessionIds.includes(summary.id))))
+          const current = pointer ? listById()[pointer] : fixed
+          if (current !== undefined && !isStale(current)) { liveDispatcherId = current.id; ctx.uiWorkspace.openSession(current.id); return current.id }
+          if (current === undefined && pointer) { liveDispatcherId = pointer; ctx.uiWorkspace.openSession(pointer); return pointer }
+          const sessionId = await createDispatcherSession(current === undefined && fixed === undefined ? DEFAULT_SESSION_ID : `${DEFAULT_SESSION_ID}-${Date.now().toString(36)}`)
           ctx.uiWorkspace.openSession(sessionId)
           // Repoint before archiving: the Host's archive guard protects only the current Dispatcher session.
           await writePointer(sessionId)
-          if (previous && previous !== sessionId) {
-            try { await ctx.uiWorkspace.archiveSession(previous) } catch (error) { console.warn('[dispatcher] could not archive the previous conversation:', error) }
-          }
+          if (current !== undefined) await archiveQuietly(current.id)
+          return sessionId
+        }
+        const clearDispatcher = async () => {
+          const previous = knownDispatcherId()
+          const sessionId = await createDispatcherSession(`${DEFAULT_SESSION_ID}-${Date.now().toString(36)}`)
+          ctx.uiWorkspace.openSession(sessionId)
+          await writePointer(sessionId)
+          if (previous !== undefined && previous !== sessionId) await archiveQuietly(previous)
           return sessionId
         }
 
@@ -411,6 +487,12 @@ window.__ModuleLoader__.load({
           if (!response.ok) throw new Error(`modelCatalog failed: ${response.error.code}`)
           return { groups: response.value.groups ?? [], loaded: true }
         }
+
+        // ---- while the Dispatcher is the current session, hide its workspace picker and preset seat ----
+        ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+          name: 'conversation.input.left', id: 'dispatcher-guard', order: -100, locale: NS,
+          inject: (sessionId) => ({ sessionId, form, isDispatcher: isDispatcherSession }),
+        }, DispatcherComposerGuard))
 
         // ---- sidebar row (directly below Automation tasks: order 10 -> 11) + redirect panel ----
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
