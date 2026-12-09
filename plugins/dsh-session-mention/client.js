@@ -1,12 +1,12 @@
 /**
- * @local/dsh-session-mention — browser half (hand-authored Client Modules lazy-CJS format).
+ * @local/dsh-session-mention: browser half (hand-authored Client Modules lazy-CJS format).
  *
- *   composer  – typing `#` opens the session menu (other, non-blank, non-archived sessions); a pick
+ *   composer: typing `#` opens the session menu (other, non-blank, non-archived sessions); a pick
  *               inserts an atomic `#Title` chip. Clicking the chip opens that session.
- *   on send   – the chip serializes to the canonical `@[title](dsh-session:<id>)` mention, which the
+ *   on send: the chip serializes to the canonical `@[title](dsh-session:<id>)` mention, which the
  *               Host validates and turns into a bounded snapshot of the referenced session as model
  *               context (dsh-session-reference). A hand-typed `#title` is never rewritten.
- *   transcript – the mention renders as an interactive `#Title` chip with a hover card (folder,
+ *   transcript: the mention renders as an interactive `#Title` chip with a hover card (folder,
  *               activity, status); click opens the session.
  *
  * Requires the shared core patch core-patches/input-triggers.mjs so `#` is a trigger character.

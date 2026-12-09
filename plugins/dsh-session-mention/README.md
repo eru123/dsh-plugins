@@ -4,19 +4,19 @@ Reference a chat session from the composer with `#`, the way `$` references a sk
 
 | Surface | Behaviour |
 |---|---|
-| Composer | Type `#` → menu of your other sessions (title, folder, activity, running state). Self, blank, subagent and archived sessions are excluded. Pick → atomic `#Title` chip. Clicking the chip opens that session. |
-| On send | The chip serializes to the canonical `@[title](dsh-session:<id>)` mention. The Host (`dsh-session-reference`) validates it and injects a bounded, read-only snapshot of that session as model context — so the Dispatcher (or any agent) can read the referenced conversation before deciding what to do. A hand-typed `#title` is never rewritten. |
-| Transcript | The mention renders as an interactive `#Title` chip: hover for a card (folder, activity, running/idle); click opens the session. This also upgrades `@`-picked session mentions, which share the wire form. |
+| Composer | Type `#` to open a menu of your other sessions (title, folder, activity, running state). Self, blank, subagent and archived sessions are excluded. Pick one to get an atomic `#Title` chip. Click the chip to open that session. |
+| On send | The chip serializes to the canonical `@[title](dsh-session:<id>)` mention. The Host (`dsh-session-reference`) validates it. It injects a bounded, read-only snapshot of that session as model context. So the Dispatcher (or any agent) can read the referenced conversation before it decides what to do. A hand-typed `#title` is never rewritten. |
+| Transcript | The mention renders as an interactive `#Title` chip. Hover for a card (folder, activity, running or idle). Click to open the session. `@`-picked session mentions share the wire form, so they get the same chip. |
 
 This is what makes the Dispatcher's "existing session" routing practical: reference a session with `#`
 and the Dispatcher sees its context without opening it.
 
 ## Files
 
-- `client.js` — browser half (hand-authored Client Modules format): the `#` trigger source, the sent-text rule and chip, the hover card.
-- `index.js` — host half (no-op).
-- `cordis.patch.yml` — inserts the root-level row.
-- `node_modules` — symlink to the installation's `node_modules` (see the repo README).
+- `client.js`: browser half (hand-authored Client Modules format). It holds the `#` trigger source, the sent-text rule and chip, and the hover card.
+- `index.js`: host half (no-op).
+- `cordis.patch.yml`: inserts the root-level row.
+- `node_modules`: a symlink to the installation's `node_modules` (see the repo README).
 
 ## Core patch (required)
 
@@ -34,7 +34,7 @@ Mirrors `dsh-session-reference/uri.ts`: the id is `base64url(JSON.stringify(id))
 
 ## Test
 
-1. Refresh. In any session type `#` → the Sessions menu; `#fix` filters by title.
-2. Pick one → `#Title` chip. Send → the model receives the session snapshot; the transcript shows the chip.
-3. Hover the transcript chip → card. Click it (or the composer chip) → that session opens.
-4. In the Dispatcher: *"Read #<session> and dispatch a follow-up there"* — the Dispatcher can see the referenced context and route with `target="existing"`.
+1. Refresh. In any session, type `#` to open the Sessions menu. `#fix` filters by title.
+2. Pick one to get a `#Title` chip. Send it. The model receives the session snapshot, and the transcript shows the chip.
+3. Hover the transcript chip to see a card. Click it, or the composer chip, to open that session.
+4. In the Dispatcher: *"Read #<session> and dispatch a follow-up there"*. The Dispatcher sees the referenced context and can route with `target="existing"`.

@@ -1,5 +1,5 @@
 /**
- * @local/dsh-sidebar-tweaks — browser half.
+ * @local/dsh-sidebar-tweaks: browser half.
  *
  * New Session as a plain row. The shell renders it as a prominent outlined, glass-filled,
  * centered 500-weight button; the navigation rows below it are 32px, transparent, left-aligned,

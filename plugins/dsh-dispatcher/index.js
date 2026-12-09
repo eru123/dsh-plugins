@@ -1,5 +1,5 @@
 /**
- * @local/dsh-dispatcher — Host service half (default-exported Service class).
+ * @local/dsh-dispatcher: Host service half (default-exported Service class).
  *
  * Owns the `dispatcher` settings namespace (the Loader row id) and exposes `ctx.dispatcher`:
  *   - which session is the Dispatcher (pointer written by the browser when it creates/rotates it),

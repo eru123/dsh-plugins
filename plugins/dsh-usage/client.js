@@ -1,5 +1,5 @@
 /**
- * @local/dsh-usage — browser half.
+ * @local/dsh-usage: browser half.
  *
  * Takes the sidebar's single `settings.launcher` seat with two rows (Settings,
  * Usage) and renders the Usage dialog as a body-portaled modal. The report comes

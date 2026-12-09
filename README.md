@@ -2,7 +2,10 @@
 
 This repository is the source of truth for our DSH plugins. Create new plugins in `plugins/<package-name>/` and edit existing plugins there. Keep installed copies, local credentials, runtime data, and `node_modules` out of Git.
 
-When changing DSH itself or its profile, work from the installed version's own documentation rather than memory: the `dsh-doc` skill (references under `dsh-agent-preset/skills/dsh-doc/`) and each package's `README.md` in `/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/`. Facts below were verified against DSH 0.2.2-rc.5 on this machine.
+When you change DSH or its profile, work from the installed version's own documentation, not from
+memory. Use the `dsh-doc` skill (references under `dsh-agent-preset/skills/dsh-doc/`) and each
+package's `README.md` in `/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/`.
+The facts below were verified against DSH 0.2.2-rc.5 on this machine.
 
 ## Plugins
 
@@ -24,9 +27,9 @@ When changing DSH itself or its profile, work from the installed version's own d
 | DSH installation (`DSH_INSTALL_DIR`) | `/usr/local/lib/node_modules/@deepseek-ai/dsh` | never (upgrade instead) |
 | DSH home (`DSH_HOME`, default `~/.dsh`) | `/root/.dsh` | only for runtime data (sessions, storages) |
 | Active profile | `/root/.dsh/profiles/web/` | |
-| — profile root | `cordis.yml` | no (an empty entry list; the tree is composed from patches) |
-| — **user patch layer** | `cordis.patch.yml` | **yes** — this is the file for config overrides, disables, and inserts |
-| — bundle list + links | `package.json`, `pnpm-lock.yaml`, `node_modules/` | no (owned by Plugin Manager / `install_bundle`) |
+| profile root | `cordis.yml` | no (an empty entry list; the tree is composed from patches) |
+| **user patch layer** | `cordis.patch.yml` | **yes**. This is the file for config overrides, disables, and inserts. |
+| bundle list and links | `package.json`, `pnpm-lock.yaml`, `node_modules/` | no (owned by Plugin Manager / `install_bundle`) |
 | Composed result | `dsh --profile web --dump-config` | read-only check |
 
 The Web GUI runs at http://127.0.0.1:3079 (its shell is token-authenticated; reopen the URL printed by `dsh web`).
@@ -35,7 +38,7 @@ The Web GUI runs at http://127.0.0.1:3079 (its shell is token-authenticated; reo
 
 The Loader composes the tree in this order, and **the last write of a row id wins**:
 
-1. bundles listed in `package.json` → `dsh.profile.bundles`, in order: `@deepseek-ai/dsh-base`, `@deepseek-ai/dsh-web-app`, then every installed plugin bundle
+1. the bundle list `dsh.profile.bundles` in `package.json`, in order: `@deepseek-ai/dsh-base`, `@deepseek-ai/dsh-web-app`, then every installed plugin bundle
 2. the profile's `cordis.patch.yml`
 3. any `--patch` overlays passed on the command line
 
@@ -70,7 +73,7 @@ Two rules cover most surprises:
 
 #### Turn off all built-in telemetry
 
-Three telemetry surfaces ship with DSH; which ones are active depends on the profile.
+Three telemetry surfaces ship with DSH. The active ones depend on the profile.
 
 ```yaml
 # Session telemetry: OTel session-log upload (default FEEDBACK_ONLY = uploads a
@@ -92,7 +95,7 @@ Three telemetry surfaces ship with DSH; which ones are active depends on the pro
       exportTimeoutMillis: 1500
 
 # Session-log contribution sent with official DeepSeek API requests.
-# The same key is written by Settings → General → "Upload Session Log when
+# The same key is written by Settings, General, "Upload Session Log when
 # using the official model API".
 - id: session-log-deepseek
   name: "@deepseek-ai/dsh-session-log-deepseek"
@@ -104,9 +107,10 @@ Three telemetry surfaces ship with DSH; which ones are active depends on the pro
 - Process-wide alternatives: `DSH_TELEMETRY_MODE=DISABLED` for session telemetry, or any non-empty `DSH_TELEMETRY_DISABLED` (launchers patch the row disabled). Environment-driven values are evaluated at load, so they need a restart.
 - Exports carry an anonymous id from `/root/.dsh/.anonymous-user-id`; delete the file to reset it.
 
-#### Remove the built-in DeepSeek provider from Settings → Models
+#### Remove the built-in DeepSeek provider (Settings, Models)
 
-The provider is two base rows, not a user-added provider, which is why the Models page shows no Delete button (the page only edits the `models` catalog). Disable both rows:
+The provider is two base rows, not a user-added provider. That is why the Models page shows no Delete
+button (the page only edits the `models` catalog). Disable both rows:
 
 ```yaml
 - id: llm-deepseek
@@ -143,7 +147,9 @@ Then read the owning package's `README.md` for its `Config` keys before overridi
 ### Source and install locations
 
 - Author and edit plugins **only** under `plugins/<package-name>/` in this checkout. Do not start plugin source trees under `/root`.
-- Install with Plugin Manager — `install_bundle` with the absolute directory, or **Plugins → Add plugin** in the GUI — never by hand-editing the profile's `package.json` or running pnpm in the profile directory. The profile then links the package (`"@local/<name>": "link:/apps/dsh-plugins/plugins/<name>"`) and appends it to the bundle list.
+- Install with Plugin Manager: `install_bundle` with the absolute directory, or **Plugins, Add plugin**
+  in the GUI. Never hand-edit the profile's `package.json` or run pnpm in the profile directory.
+  The profile then links the package (`"@local/<name>": "link:/apps/dsh-plugins/plugins/<name>"`) and appends it to the bundle list.
 - Package names follow `@local/<name>` and need not equal the directory name (`plugins/dsh-mcp-searxng` is `@local/mcp-searxng`); check each `package.json`. Bundle metadata (`meta.title`, `meta.description`, icon) lives in each package's `locale/*.json` and `icon.svg`.
 
 ### Update an installed plugin
@@ -151,8 +157,10 @@ Then read the owning package's `README.md` for its `Config` keys before overridi
 Because installs are links, edits to the source are live at the **next recomposition**:
 
 - toggle the bundle off and on in **Plugins**, or call `set_bundle` twice (`enabled: false`, then `true`); a fresh `install_bundle` of the same path is rejected as already installed.
-- Node caches loaded modules by path, so a change to the same files is *not* seen by a plain row reload — only a recomposition (or a restart) re-imports it.
-- `install_bundle` reports `application: applied` (live), `failed` (with the activation diagnostic — fix and recompose), or `restart-required`.
+- Node caches loaded modules by path. A plain row reload does *not* see a change to the same files.
+  Only a recomposition or a restart re-imports it.
+- `install_bundle` reports `application: applied` (live), `failed` (with the activation diagnostic;
+  fix and recompose), or `restart-required`.
 
 ### Core patches
 
@@ -167,7 +175,21 @@ after a DSH upgrade, then the page refreshed:
     node core-patches/chat-loader-phrase.mjs              # lets @local/dsh-brand supply the loading phrase
     node plugins/dsh-brand/patch-frontend.mjs            # favicons, installed-app icons, <title>, manifest name
 
-### Verify
+### Writing style
+
+The `user-writing-style` skill governs every file in this repo: docs, comments, commit messages, and
+locale text. The rules and the editable text live in `plugins/dsh-writing-style/style.md`. Two tools
+enforce them:
+
+- `node plugins/dsh-writing-style/scripts/audit-style.mjs [files...]` checks tracked files. It exits 1
+  on hits: dashes and arrows, vague words, non-restrictive `which`, and sentences over 25 words.
+- A pre-commit hook runs the same audit on the staged files and blocks the commit on hits. Install it
+  once per clone with `sh scripts/install-hooks.sh`. Bypass once with `git commit --no-verify`.
+
+A block that is copied verbatim from upstream (the plan-mode prompt in the dispatcher preset) carries a
+`style-audit-ignore-next-block` comment, so the audit skips it.
+
+## Verify
 
 - Host half: `dsh --profile web --dump-config` for the rows; `curl -i http://127.0.0.1:3079/<route>` for any HTTP route the plugin serves. The shell itself is authenticated, so do not expect to fetch the SPA or `/plugins` bundles with curl.
 - Client half: check the browser console for `slot entry crashed in '<slot>'`; render tests under jsdom (React 19) are a cheap way to exercise a `client.js` before opening the GUI.
@@ -186,13 +208,18 @@ after a DSH upgrade, then the page refreshed:
 | `@local/dsh-writing-style` | `/apps/dsh-plugins/plugins/dsh-writing-style` | repo (canonical) |
 | `@local/dsh-mcp-searxng` | `/apps/dsh-plugins/plugins/dsh-mcp-searxng` | repo (canonical) |
 
-Every profile link now resolves into this checkout; nothing is installed from `/root`. Host-side plugin
-code (`index.js`, `tools.js`) imports `@deepseek-ai/*` with Node's own resolver, which does not see the
-installation from the profile link, so each such plugin directory carries a gitignored `node_modules`
-symlink to the installation's `node_modules` (same package instances the Host runs):
+Every profile link now resolves into this checkout. Nothing is installed from `/root`. Host-side
+plugin code (`index.js`, `tools.js`) imports `@deepseek-ai/*` with Node's own resolver. That resolver
+does not see the installation from the profile link. So each such plugin directory carries a
+gitignored `node_modules` symlink to the installation's `node_modules`. That keeps the same package
+instances the Host runs:
 
 ```sh
 ln -sfn "$DSH_INSTALL_DIR/node_modules" plugins/<package-name>/node_modules
 ```
 
-To migrate a link to this checkout without a restart: `remove_bundle <name>`, then `install_bundle /apps/dsh-plugins/plugins/<package-name>`, then delete the `/root` copy once `diff -rq` shows the repo copy is the one you want.
+To migrate a link to this checkout without a restart:
+
+1. Run `remove_bundle <name>`.
+2. Run `install_bundle /apps/dsh-plugins/plugins/<package-name>`.
+3. Delete the `/root` copy, but only after `diff -rq` shows the repo copy is the one you want.

@@ -1,9 +1,9 @@
 /**
- * @local/dsh-usage — Host half.
+ * @local/dsh-usage: Host half.
  *
  * Serves one read-only JSON report at `/dsh-usage/report`: provider-reported
- * token usage across every session stored on this Host — live, cold, archived,
- * and subagent sessions alike — plus a durable ledger that keeps the totals of
+ * token usage across every session stored on this Host (live, cold, archived,
+ * and subagent sessions alike), plus a durable ledger that keeps the totals of
  * sessions whose logs later disappear (reported as "deleted").
  *
  * The fold mirrors @deepseek-ai/dsh-token-meter's `tokenUsage` projection:

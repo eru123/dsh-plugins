@@ -1,10 +1,10 @@
 /**
- * @local/dsh-dispatcher — browser half (hand-authored Client Modules lazy-CJS format).
+ * @local/dsh-dispatcher: browser half (hand-authored Client Modules lazy-CJS format).
  *
- *   sidebar.panellist  – a "Dispatcher" row directly below "Automation tasks" (order 11 vs 10).
- *   main               – a `dispatcher` panel that immediately opens the Dispatcher session
+ *   sidebar.panellist: a "Dispatcher" row directly below "Automation tasks" (order 11 vs 10).
+ *   main: a `dispatcher` panel that immediately opens the Dispatcher session
  *                        (creating it on first use), so the row behaves like a chat launcher.
- *   settings.section   – a "Dispatcher" tab: planning model, task-mode -> model routes,
+ *   settings.section: a "Dispatcher" tab: planning model, task-mode -> model routes,
  *                        plus "Open Dispatcher" and "Clear / start fresh".
  *
  * Persistence: the Host plugin's `dispatcher` settings namespace (ctx.configForms). The browser

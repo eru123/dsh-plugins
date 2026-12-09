@@ -32,6 +32,13 @@ The full skill, with the audit procedure, is also installed as a global skill at
 `/apps/skills/user-writing-style/SKILL.md`. So `$user-writing-style` references work, and the audit
 steps can be loaded on demand.
 
+## Enforcement
+
+The repo installs a pre-commit hook (`sh scripts/install-hooks.sh` at the repo root) that runs this
+audit on the staged files. The `git` skill runs it on prose before a commit. The audit skips numeric
+ranges such as "52–55%", quoted string literals, and a block that follows a
+`style-audit-ignore-next-block` marker (used for prompt text copied verbatim from upstream).
+
 ## Caveats
 
 Adherence is probabilistic: the rules steer the model but cannot guarantee every sentence. They add

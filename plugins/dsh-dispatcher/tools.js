@@ -1,10 +1,10 @@
 /**
- * @local/dsh-dispatcher/tools — Host tool plugin mounted inside the `dispatcher` preset.
+ * @local/dsh-dispatcher/tools: Host tool plugin mounted inside the `dispatcher` preset.
  *
  * Three model-facing tools:
- *   list_sessions  – the roster of existing sessions worth dispatching to,
- *   read_session   – a bounded read of one session's conversation (to judge context fit),
- *   dispatch_task  – route a self-contained brief to an existing session, a new session,
+ *   list_sessions: the roster of existing sessions worth dispatching to,
+ *   read_session: a bounded read of one session's conversation (to judge context fit),
+ *   dispatch_task: route a self-contained brief to an existing session, a new session,
  *                    or a ghost (sub-agent) that reports back and is disposed.
  *
  * Model routing: an explicit provider/model pair wins, then the configured task mode
@@ -76,7 +76,7 @@ async function resolveRoute(ctx, args) {
 }
 
 export function apply(ctx) {
-  // ctx.effect(execute, label?) — the callback comes FIRST. (Passing the label first throws
+  // ctx.effect(execute, label?): the callback comes FIRST. (Passing the label first throws
   // "runner.execute.call is not a function", which marks the whole preset broken.)
   ctx.effect(() => {
     const unregister = []
@@ -177,7 +177,7 @@ export function apply(ctx) {
         provider: { type: 'string', description: 'Explicit provider id; overrides mode. Must be given with model.' },
         model: { type: 'string', description: 'Explicit model id; overrides mode. Must be given with provider.' },
         reasoning_effort: { type: 'string', description: 'Optional reasoning effort for the explicit provider/model pair.' },
-        cwd: { type: 'string', description: 'Working directory for target="new" or "ghost". Defaults to the Dispatcher\'s configured default working directory (Settings → Dispatcher). Pick an explicit cwd when the task belongs to a specific project.' },
+        cwd: { type: 'string', description: 'Working directory for target="new" or "ghost". Defaults to the Dispatcher\'s configured default working directory (Settings, Dispatcher tab). Pick an explicit cwd when the task belongs to a specific project.' },
         agent_preset: { type: 'string', description: 'Agent preset id for target="new" or "ghost". Defaults to the deployment default (new) or the parent preset (ghost).' },
       },
       output: JSON_OUTPUT,

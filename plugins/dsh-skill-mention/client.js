@@ -1,5 +1,5 @@
 /**
- * @local/dsh-skill-mention — browser half.
+ * @local/dsh-skill-mention: browser half.
  *
  * Registers the `$` trigger source into the input-trigger pipeline:
  *   - typing `$` under the caret opens the menu of user-invocable skills
@@ -54,7 +54,7 @@ window.__ModuleLoader__.load({
       return sessionFileAddress(sessionId, normalized)
     }
 
-    // ---- sent-text rule: `[Name](…/SKILL.md)` → a `$name` node ----
+    // Sent-text rule: a `[Name](.../SKILL.md)` link becomes a `$name` node.
     const LINK_RE = /\[([^\]\n]+)\]\(([^)\s]+[/\\]SKILL\.md)\)/g
     const skillMentionRule = {
       id: SOURCE,

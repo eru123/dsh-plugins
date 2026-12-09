@@ -13,7 +13,7 @@
 - `client.js` - browser half (hand-authored Client Modules lazy-CJS format; no build step)
 - `index.js` - host half (no-op)
 - `cordis.patch.yml` - inserts the root-level row
-- core patch: **required**, shared with `dsh-session-mention` — see `core-patches/input-triggers.mjs` at the repo root
+- core patch: **required**, and shared with `dsh-session-mention`. See `core-patches/input-triggers.mjs` at the repo root.
 
 ## Core patch (why it exists)
 

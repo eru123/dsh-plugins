@@ -1,8 +1,8 @@
 # Dispatcher bundle. Two Host rows:
-#   1. `dispatcher`       – the ctx.dispatcher service: settings schema (planning model,
+#   1. `dispatcher`: the ctx.dispatcher service (settings schema, planning model,
 #                          per-mode routes, current session pointer), archive guard for the
 #                          Dispatcher session, and planning-model application.
-#   2. `preset-dispatcher`– a new agent preset (a copy of the shipped `standard` roster)
+#   2. `preset-dispatcher`: a new agent preset (a copy of the shipped `standard` roster)
 #                          with a Dispatcher persona and the dispatch tools mounted.
 - insert:
     - id: dispatcher
@@ -70,6 +70,7 @@
             name: '@deepseek-ai/dsh-tool-goal'
           - id: tool-dispatch
             name: '@local/dsh-dispatcher/tools'
+          # The next entry copies the shipped standard preset's plan-mode section verbatim. style-audit-ignore-next-block
           - id: planning
             name: cordis:group
             group: true

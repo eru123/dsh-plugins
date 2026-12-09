@@ -1,7 +1,7 @@
 // Rebrand the frontend's static files: the whale icons become our mark (the two SVG favicons are
 // written as text; the PNG icons for apple-touch and installed apps are copied from icons/, rendered
 // from mark.svg), and the product name in <title> and the PWA manifest becomes SKIDDPH. Idempotent,
-// keeps .orig backups. A DSH upgrade overwrites these files — re-run afterwards and refresh.
+// keeps .orig backups. A DSH upgrade overwrites these files, so re-run afterwards and refresh.
 import { readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'

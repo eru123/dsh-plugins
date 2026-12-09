@@ -1,6 +1,6 @@
 // Core patch: make `/`, `@`, `$` (skills) and `#` (sessions) input-trigger characters in the Web
 // composer pipeline. Idempotent over any previous state (unpatched, or patched by an older script).
-// Keeps `.orig` backups. A DSH upgrade overwrites these bundles — re-run this afterwards.
+// Keeps `.orig` backups. A DSH upgrade overwrites these bundles, so re-run this afterwards.
 //
 //   node core-patches/input-triggers.mjs
 import { readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
