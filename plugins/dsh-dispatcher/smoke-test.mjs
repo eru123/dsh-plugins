@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict'
 import { setImmediate as drain } from 'node:timers/promises'
 import test from 'node:test'
+import { formatSessionReferenceMention, parseSessionReferenceText } from '@deepseek-ai/dsh-session-reference'
 import { createTaskRelay } from './relay.js'
-import { apply } from './tools.js'
+import { apply, sanitizeBrief } from './tools.js'
 
 const blocks = text => [{ type: 'text', text }]
 const taskFor = target => ({ target, task: `Check ${target} work`, ...(target === 'existing' ? { session_id: 'target' } : {}) })
@@ -89,6 +90,9 @@ for (const kind of ['existing', 'new']) test(`${kind}: bounded result delivered 
   assert.equal(notice.id, h.origin.id); assert.equal(notice.message.source.kind, 'dispatcher-relay')
   for (const expected of [a.id, result.title, 'Audit release', 'Published:']) assert.ok(text.includes(expected), `notice missing ${expected}`)
   assert.doesNotMatch(text, /TASK_TAIL|REPLY_TAIL|Unrelated turn|Intermediate draft|Interrupted draft/)
+  // The notice hands the model the target's mention, so the reply can name it as a chip.
+  const [ref] = parseSessionReferenceText(text.match(/^Mention[^:]*: (.+)$/m)[1]).references
+  assert.deepEqual(ref, { sessionId: a.id, label: result.title }); assert.equal(result.mention, formatSessionReferenceMention(ref))
   assert.ok(text.length < 5000); assert.deepEqual(h.flushes, [h.origin.id])
   h.start(a, 3); h.reply(a, 'Later work'); h.end(a, 3); h.idle(a)
   await drain(); assert.equal(h.notices.length, 1)
@@ -154,4 +158,23 @@ test('relay notice cannot dispatch; a subsequent human prompt can still use nati
   const result = await h.dispatch(taskFor('ghost')); await drain()
   assert.equal(result.child_id, 'ghost-1'); assert.equal(h.ghosts[0].options.delivery, 'parent'); assert.ok(h.ghosts[0].disposed)
   assert.equal(h.prompts.length, 0); assert.equal(h.notices.length, 0)
+})
+
+test('brief mentions that would fail the receiving step are sent as plain text', async () => {
+  const mention = (id, label) => formatSessionReferenceMention({ sessionId: id, label })
+  const known = new Set(['a', 'b', 'c', 'd', 'target'])
+  const brief = ['a', 'b', 'a', 'c', 'd'].map(id => mention(id, `Session ${id}`)).join(' ')
+    + ` ${mention('target', 'Own [x]')} ${mention('ghost-z', 'Gone')} @[Bad](dsh-session:!!) [plan](/skills/plan/SKILL.md)`
+  const out = sanitizeBrief(brief, { targetId: 'target', known })
+  const kept = parseSessionReferenceText(out.text).references.map(r => r.sessionId)
+  assert.deepEqual(kept, ['a', 'b', 'a', 'c'])
+  assert.deepEqual(out.dropped.map(d => d.reason), ['limit', 'target', 'unknown', 'malformed'])
+  assert.match(out.text, /Session d Own \[x\] Gone Bad \[plan\]\(\/skills\/plan\/SKILL\.md\)$/)
+
+  const h = host()
+  const result = await h.dispatch({ ...taskFor('existing'), task: `Continue with ${mention('target', 'Existing project')} in mind` })
+  assert.equal(h.prompts[0].content[0].text, 'Continue with Existing project in mind')
+  assert.deepEqual(result.brief_changes, [{ label: 'Existing project', reason: 'target' }]); assert.match(result.note, /plain text/)
+  await h.dispatch({ ...taskFor('ghost'), task: `Review ${mention('target', 'Existing project')}` })
+  assert.equal(h.ghosts[0].options.prompt[0].text, `Review ${mention('target', 'Existing project')}`)
 })

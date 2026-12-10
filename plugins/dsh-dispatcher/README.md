@@ -22,7 +22,8 @@ both.
 ## Completion updates
 
 When an existing or new session finishes its dispatched turn, the Dispatcher conversation wakes and
-gives you an update. The notice names the task and the target session (title and ID). It quotes a
+gives you an update. The notice names the task and the target session (title and ID). It also carries
+the target's mention, so the update names the session with a `#` chip, not a quoted title. It quotes a
 bounded excerpt from the last assistant reply. A turn that ends does not guarantee success: the
 update can report partial work or a blocker. Later conversation in that target does not generate
 more updates. Dispatch another task to it to subscribe again.
@@ -36,6 +37,14 @@ Dispatcher agent is created again.
 Subscriptions live in Host memory. Restarting the Host or unloading the Dispatcher bundle drops
 pending notices. Ghost tasks use the built-in subagent settlement notice. They do not subscribe a
 second time.
+
+## Mentions in briefs
+
+A `#` mention inside a brief makes the receiving session load a snapshot of that session. The Host
+fails the receiving step on a mention of the receiver itself, an unknown or malformed mention, or
+more than 3 sessions. So `dispatch_task` sends each such mention as its plain label. It lists them
+under `brief_changes` in the tool result. A `$` skill link (`[name](…/SKILL.md)`) passes through
+unchanged, and the persona asks the Dispatcher to keep it when the task needs that skill.
 
 ## Files
 

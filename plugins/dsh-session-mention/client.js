@@ -43,14 +43,15 @@ window.__ModuleLoader__.load({
 .dshsm-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:var(--dsw-alias-label-tertiary)}
 .dshsm-dotOn{background:var(--dsw-alias-label-success,#3fb950)}
 /* Markdown-rendered session mentions (assistant replies, context rows). The renderer emits a plain
-   anchor with the globe link icon and no click handler. The rules below mirror the shipped @ session
-   chip: the metrics and color of the composer ReferenceChip, and the hover affordance. The globe is
-   the chip's marker here: the markdown parser leaves the leading "@" of "@[label](uri)" as text before
-   the anchor, so adding one would double it. Keys on the href scheme, so a class rename in an upgrade
-   cannot break it. */
-a[href^="dsh-session:"]{display:inline-flex;align-items:baseline;gap:3px;max-width:240px;padding:0 4px;border-radius:var(--dsw-radius-sm);vertical-align:baseline;box-decoration-break:clone;-webkit-box-decoration-break:clone;color:var(--dsw-alias-state-business-primary);background:transparent;font:inherit;text-decoration:none;cursor:pointer;user-select:none}
+   anchor with the globe link icon and no click handler. The rules below turn it into the same # chip
+   as user messages: the metrics and color of the composer ReferenceChip, a # marker in place of the
+   globe, and the hover affordance. The parser leaves the "@" of "@[label](uri)" as text before the
+   anchor; the client strips that one character. Keys on the href scheme, so a class rename in an
+   upgrade cannot break it. */
+a[href^="dsh-session:"]{display:inline-flex;align-items:baseline;gap:1px;max-width:240px;padding:0 4px;border-radius:var(--dsw-radius-sm);vertical-align:baseline;box-decoration-break:clone;-webkit-box-decoration-break:clone;color:var(--dsw-alias-state-business-primary);background:transparent;font:inherit;text-decoration:none;cursor:pointer;user-select:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a[href^="dsh-session:"]::before{content:'#';flex:none}
 a[href^="dsh-session:"]:hover{background:var(--dsw-alias-interactive-bg-hover)}
-a[href^="dsh-session:"] > svg{flex:none;align-self:center;vertical-align:middle}
+a[href^="dsh-session:"] > svg{display:none}
 .dshsm-hint{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary)}
 `
     const CSS_ID = '@local/dsh-session-mention/styles'
@@ -284,6 +285,27 @@ a[href^="dsh-session:"] > svg{flex:none;align-self:center;vertical-align:middle}
             if (fromHref !== null && snapshot.byId[fromHref] !== undefined) return fromHref
             return titleLookup.resolve(unescapeLabel(anchor.textContent || ''))
           }
+          // Drop the "@" the parser left in the text just before each anchor. Only that one character
+          // of the existing text node changes, so React keeps owning the node; when a streamed render
+          // rewrites the text, the observer strips it again on the next frame.
+          const stripAt = (root) => {
+            const anchors = root.matches?.(SELECTOR) ? [root] : root.querySelectorAll?.(SELECTOR) ?? []
+            for (const anchor of anchors) {
+              const prev = anchor.previousSibling
+              if (prev?.nodeType === 3 && prev.nodeValue.endsWith('@')) prev.nodeValue = prev.nodeValue.slice(0, -1)
+            }
+          }
+          let pending = null
+          const observer = new MutationObserver((records) => {
+            if (pending !== null) return
+            pending = requestAnimationFrame(() => {
+              pending = null
+              stripAt(document.body)
+            })
+            void records
+          })
+          stripAt(document.body)
+          observer.observe(document.body, { childList: true, subtree: true, characterData: true })
           const card = { host: null, dispose: null, timer: null }
           const hideCard = () => {
             clearTimeout(card.timer)
@@ -295,7 +317,7 @@ a[href^="dsh-session:"] > svg{flex:none;align-self:center;vertical-align:middle}
             const sessionId = resolveAnchor(anchor)
             const label = unescapeLabel(anchor.textContent || '')
             hideCard()
-            const entry = mountChip(jsx(SessionCard, { rect: anchor.getBoundingClientRect(), summary: sessionId === null ? undefined : list.getSnapshot().byId[sessionId], label, t, marker: '@' }))
+            const entry = mountChip(jsx(SessionCard, { rect: anchor.getBoundingClientRect(), summary: sessionId === null ? undefined : list.getSnapshot().byId[sessionId], label, t }))
             card.dispose = entry.dispose
             card.host = entry.host
           }
@@ -327,6 +349,8 @@ a[href^="dsh-session:"] > svg{flex:none;align-self:center;vertical-align:middle}
             document.removeEventListener('mouseover', onOver)
             document.removeEventListener('mouseout', onOut)
             document.removeEventListener('click', onClick)
+            observer.disconnect()
+            if (pending !== null) cancelAnimationFrame(pending)
             hideCard()
           }, 'session-mention: markdown anchors')
         }

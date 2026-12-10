@@ -14,13 +14,52 @@
 import { randomUUID } from 'node:crypto'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
-import { formatSessionReferenceMention } from '@deepseek-ai/dsh-session-reference'
+import { MAX_REFERENCES, decodeSessionReferenceUri, formatSessionReferenceMention } from '@deepseek-ai/dsh-session-reference'
 import { MODES } from './index.js'
 
 // The ready-made mention string the model copies verbatim. The Host's own formatter builds it, so
 // the encoding always matches what the transcript chip and the Host parser expect.
 const titleText = (title) => (typeof title === 'string' ? title : title?.title) ?? ''
 const mentionOf = (sessionId, title) => formatSessionReferenceMention({ sessionId, label: titleText(title).trim() || sessionId })
+
+// Same grammar as the Host's parseSessionReferenceText: a full mention or a bare URI.
+const MENTION_RE = /@\[((?:\\.|[^\\\]])*)\]\((dsh-session:[^\s)]*)\)|(dsh-session:[A-Za-z0-9_-]+)/gu
+const unescapeLabel = label => label.replace(/\\(.)/gu, '$1')
+
+/**
+ * The receiving session's Host expands every mention in a user-sourced prompt and fails the whole
+ * step on a self-reference, a malformed or unreadable reference, or more than MAX_REFERENCES. A
+ * brief that trips any of these would sit queued and then error, so each offending mention is
+ * flattened to its plain label here and reported back to the model instead.
+ */
+export function sanitizeBrief(text, { targetId, known }) {
+  const kept = new Set(), dropped = []
+  const out = text.replace(MENTION_RE, (match, rawLabel, markdownUri, bareUri) => {
+    const uri = markdownUri ?? bareUri
+    let id
+    try { id = decodeSessionReferenceUri(uri) } catch { id = undefined }
+    const label = rawLabel === undefined ? (id ?? 'session') : unescapeLabel(rawLabel)
+    let reason
+    if (id === undefined) reason = 'malformed'
+    else if (id === targetId) reason = 'target'
+    else if (known !== undefined && !known.has(id)) reason = 'unknown'
+    else if (!kept.has(id) && kept.size >= MAX_REFERENCES) reason = 'limit'
+    if (reason === undefined) {
+      kept.add(id)
+      return match
+    }
+    dropped.push({ label, reason })
+    return label
+  })
+  return { text: out, references: kept.size, dropped }
+}
+
+function briefNote(dropped) {
+  if (dropped.length === 0) return undefined
+  const why = { malformed: 'malformed', target: 'it names the receiving session itself', unknown: 'no such session', limit: `over the ${MAX_REFERENCES}-mention limit` }
+  return 'Some mentions in the brief were sent as plain text: '
+    + dropped.map(entry => `"${entry.label}" (${why[entry.reason]})`).join(', ') + '.'
+}
 
 export const name = 'tool-dispatch'
 export const inject = ['tools', 'dispatcher', 'sessionController', 'sessionQuery', 'subagents', 'agents', 'llm', 'workspaceRegistry', 'sessionTitle', 'sessions']
@@ -157,7 +196,7 @@ export function apply(ctx) {
           }
           const max = Math.min(Math.max(Math.trunc(args.max_messages ?? 6), 1), 30)
           const titleSnapshot = await ctx.sessionQuery.readTitle(args.session_id, exec.signal)
-          const title = titleSnapshot?.title?.title ?? null
+          const title = titleSnapshot?.title ?? null
           const last = assistants.at(-1)
           return {
             session_id: args.session_id,
@@ -179,7 +218,10 @@ export function apply(ctx) {
       description: 'Hand a self-contained task brief to another session. target="existing" queues it into a session from '
         + 'list_sessions (it must already hold relevant context); target="new" creates a titled session for work the user will '
         + 'likely continue; target="ghost" runs it like a sub-agent that reports back here and is disposed (one-off tasks). '
-        + 'Existing and new sessions also report back here when their dispatched turn ends. The brief must stand alone: goal, context and decisions from this conversation, constraints, expected deliverable.',
+        + 'Existing and new sessions also report back here when their dispatched turn ends. The brief must stand alone: goal, context and decisions from this conversation, constraints, expected deliverable. '
+        + 'The result carries a ready-made mention for existing and new targets: copy it verbatim, bare, when you name that session. '
+        + 'Mentions inside the brief load that session\'s snapshot for the receiver: at most 3, never the receiver itself, copied from '
+        + 'tool results. Others are sent as plain text and listed under brief_changes. Keep a skill link [name](…/SKILL.md) unchanged.',
       parameters: {
         target: { type: 'string', required: true, enum: TARGETS, description: 'Where the task runs: existing, new, or ghost.' },
         task: { type: 'string', required: true, description: 'The complete, self-contained brief for the receiving session.' },
@@ -203,7 +245,12 @@ export function apply(ctx) {
         if (task === '') throw new HarnessError('task must not be empty.', 'dispatcher/task')
         const { route, note } = await resolveRoute(ctx, args)
         if (route !== undefined) await ctx.llm.resolveCallConfig(route, exec.signal)
-        const content = [{ type: 'text', text: task }]
+        // Ghost and new sessions get fresh ids, so only an existing target can be self-referenced.
+        const known = new Set((await ctx.sessionQuery.listSessions(exec.signal)).map(record => record.header.id))
+        const brief = sanitizeBrief(task, { targetId: args.target === 'existing' ? args.session_id : undefined, known })
+        const content = [{ type: 'text', text: brief.text }]
+        const briefFix = briefNote(brief.dropped)
+        const notes = (...parts) => parts.filter(Boolean).join(' ')
         const mode = args.mode ?? null
         // Tasks default to the configured working directory, not the Dispatcher session's own cwd:
         // the setting can change after the session was created, and the header cwd is immutable.
@@ -227,9 +274,10 @@ export function apply(ctx) {
             target: 'ghost',
             name: activation.name,
             child_id: activation.childId,
+            ...(brief.dropped.length === 0 ? {} : { brief_changes: brief.dropped }),
             mode,
             route: route ?? null,
-            note: note ?? 'The ghost reports its result back to this conversation when it finishes and is then disposed; it never appears in the session list.',
+            note: notes(note ?? 'The ghost reports its result back to this conversation when it finishes and is then disposed; it never appears in the session list. Name it in plain text.', briefFix),
           }
         }
 
@@ -257,10 +305,11 @@ export function apply(ctx) {
             session_id: args.session_id,
             title: title?.title ?? null,
             mention: mentionOf(args.session_id, title?.title),
+            ...(brief.dropped.length === 0 ? {} : { brief_changes: brief.dropped }),
             cwd: header.cwd ?? null,
             mode,
             route: route ?? null,
-            note: note ?? 'The task is queued into that session; it starts when the session is next idle. Name the session with the mention string.',
+            note: notes(note ?? 'The task is queued into that session; it starts when the session is next idle. Name the session with the mention string.', briefFix),
           }
         }
 
@@ -285,11 +334,12 @@ export function apply(ctx) {
             session_id: created.sessionId,
             title,
             mention: mentionOf(created.sessionId, title),
+            ...(brief.dropped.length === 0 ? {} : { brief_changes: brief.dropped }),
             cwd: baseCwd,
             preset: created.agentPreset ?? null,
             mode,
             route: route ?? null,
-            note: note ?? 'The new session appears in the sidebar and starts working immediately. Name the session with the mention string.',
+            note: notes(note ?? 'The new session appears in the sidebar and starts working immediately. Name the session with the mention string.', briefFix),
           }
         }
 

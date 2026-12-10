@@ -1,4 +1,5 @@
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import { formatSessionReferenceMention } from '@deepseek-ai/dsh-session-reference'
 
 function bounded(text, limit) {
   return text.length <= limit ? text : `${text.slice(0, limit - 1)}…`
@@ -27,11 +28,14 @@ export function createTaskRelay(ctx) {
     if (disposed || !task.accepted || !task.outcome || task.delivering) return
     task.delivering = true
     try {
-      let title = '(untitled)'
+      let title = '(untitled)', label = task.targetId
       try {
         const snapshot = await ctx.sessionQuery.readTitle(task.targetId)
-        if (snapshot?.title) title = bounded(snapshot.title, 120)
+        if (snapshot?.title) title = label = bounded(snapshot.title, 120)
       } catch { /* The id and task label still identify an untitled/unavailable session. */ }
+      // Only existing and new sessions pass through the relay; ghosts report via the subagent path.
+      // The notice is not user-sourced, so the Host leaves this mention unexpanded for the model.
+      const mention = formatSessionReferenceMention({ sessionId: task.targetId, label })
       if (disposed) return
       let agent = ctx.agents.get(task.dispatcherId)
       if (!agent) {
@@ -40,7 +44,7 @@ export function createTaskRelay(ctx) {
         agent = resolved.agent
       }
       if (disposed) return
-      const text = `Dispatched task update: ${task.outcome}\nSummarize this result for the user. This is a notice, not a new task to dispatch.\nTarget: ${title} (${task.targetId})\nTask: ${task.label}\nLast assistant reply: ${task.reply || '(no assistant text)'}`
+      const text = `Dispatched task update: ${task.outcome}\nSummarize this result for the user. This is a notice, not a new task to dispatch.\nTarget: ${title} (${task.targetId})\nMention (copy verbatim when you name this session): ${mention}\nTask: ${task.label}\nLast assistant reply: ${task.reply || '(no assistant text)'}`
       agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'dispatcher-relay' } }))
       // followup appended the input. A checkpoint failure does not undo that append;
       // replaying the followup would wake the Dispatcher a second time.

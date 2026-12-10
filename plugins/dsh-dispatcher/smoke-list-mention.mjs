@@ -14,7 +14,7 @@ const ctx = {
   sessionQuery: {
     listSessions: async () => [{ header: { id: ID, origin: 'user', createdAt: 1, cwd: '/root' } }],
     readTitleSnapshots: async () => [{ status: 'fulfilled', value: { title: { title: TITLE } } }],
-    readTitle: async () => ({ title: { title: TITLE } }),
+    readTitle: async () => ({ title: TITLE }),
     observeSession: () => ({ header: { cwd: '/root' }, events: [], [Symbol.dispose]() {} }),
   },
 }
@@ -36,5 +36,6 @@ const parsedList = parseSessionReferenceText(listed.sessions[0].mention).referen
 assert.equal(parsedList.sessionId, ID); assert.equal(parsedList.label, TITLE)
 const read = await byName.read_session.execute({ session_id: ID }, exec)
 const parsedRead = parseSessionReferenceText(read.mention).references[0]
+assert.equal(read.title, TITLE)
 assert.equal(parsedRead.sessionId, ID); assert.equal(parsedRead.label, TITLE)
 console.log('LIST/READ MENTION SMOKE PASSED:', JSON.stringify({ list: listed.sessions[0].mention.slice(0, 50) + '…', read: read.mention.slice(0, 50) + '…' }))
