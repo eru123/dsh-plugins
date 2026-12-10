@@ -14,8 +14,10 @@ const target = '/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deeps
 const edits = [
   {
     why: 'visibility filter: hide sessions named by the registry',
-    from: 'function sessionVisible(session,current,archived,archivedFilter){if(session.origin===`subagent`)return false;',
-    to:   'function sessionVisible(session,current,archived,archivedFilter){if(globalThis.__dshHiddenSessions!==undefined&&globalThis.__dshHiddenSessions.has(session.id))return false;if(session.origin===`subagent`)return false;',
+    // Only the function's opening is matched: what follows it changes between releases (0.2.3
+    // also hides `side` sessions there), and the registry check goes first either way.
+    from: 'function sessionVisible(session,current,archived,archivedFilter){',
+    to:   'function sessionVisible(session,current,archived,archivedFilter){if(globalThis.__dshHiddenSessions!==undefined&&globalThis.__dshHiddenSessions.has(session.id))return false;',
   },
   {
     why: 'drop a workspace group whose every session is hidden by the registry',
