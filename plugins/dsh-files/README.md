@@ -10,6 +10,14 @@ A **Files** row in the sidebar opens a page that lists every file your sessions 
 
 A file the agent created stays *Generated* after later edits. Each path appears once per session, with its first and last change and rough +/− line counts.
 
+The Files row is a fixed row, like Plugins and Dispatcher, with no pin control. That needs the sidebar patch that ships with Dispatcher. Re-run it after installing or upgrading DSH:
+
+```sh
+node plugins/dsh-dispatcher/patch-sidebar-fixed-row.mjs
+```
+
+Without the patch, the row still works but shows a pin and can be moved into the More menu.
+
 ## The page
 
 - **Filters**: All, Uploaded, Generated, or Edited, with counts. Search matches names, paths, and session titles. Filter by type (images, documents, code, data, archives, audio and video).

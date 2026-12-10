@@ -106,7 +106,7 @@ them**, so re-run both and then refresh the page:
 
 - `patch-sidebar-fixed-row.mjs`: the sidebar hard-codes a single fixed panel row (`plugins`). Every
   other row can be unpinned into the More menu. The patch widens the fixed set to `plugins`,
-  `dispatcher`, and `schedules` (Automation tasks), so those rows are standard, permanent buttons
+  `dispatcher`, `schedules` (Automation tasks), and `dsh-files` (Files), so those rows are permanent buttons
   with no unpin control. The set is the `FIXED` constant at the top of the script: edit it and re-run
   to change it, and an older patched set is widened in place. Unpatched, the rows still work but can
   be unpinned. Pin choices are in memory only, so there is no saved unpin state to reset.

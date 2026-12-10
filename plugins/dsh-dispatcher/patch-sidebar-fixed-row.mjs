@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
 const target = '/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-client-ui-sidebar/lib/client.js'
 
 /** Panel ids that always show, never get an unpin control, and never enter the More menu. */
-const FIXED = ['plugins', 'dispatcher', 'schedules']
+const FIXED = ['plugins', 'dispatcher', 'schedules', 'dsh-files']
 const SET_NOW = `new Set([${FIXED.map(id => `\`${id}\``).join(',')}])`
 const esc = (string) => string.replace(/[.*+?^${}()|[\]\\]/g, (ch) => '\\' + ch)
 
