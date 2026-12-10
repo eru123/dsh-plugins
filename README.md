@@ -19,6 +19,7 @@ The facts below were verified against DSH 0.2.2-rc.5 on this machine.
 - [dsh-paths](plugins/dsh-paths/)
 - [dsh-usage](plugins/dsh-usage/)
 - [dsh-session-archive](plugins/dsh-session-archive/)
+- [dsh-no-official](plugins/dsh-no-official/)
 
 ## Editing the DSH configuration
 
@@ -111,17 +112,25 @@ Three telemetry surfaces ship with DSH. The active ones depend on the profile.
 
 #### Remove the built-in DeepSeek provider (Settings, Models)
 
+[`dsh-no-official`](plugins/dsh-no-official/) does this. The dshxd image builds it in.
+
 The provider is two base rows, not a user-added provider. That is why the Models page shows no Delete
-button (the page only edits the `models` catalog). Disable both rows:
+button (the page only edits the `models` catalog). The bundle disables both rows and switches the
+first-run prompt for a DeepSeek API key off:
 
 ```yaml
 - id: llm-deepseek
   disabled: true
 - id: llm-deepseek-account
   disabled: true
+- id: ui-settings-models
+  config:
+    credentialOnboarding: false
 ```
 
-Set the default model elsewhere (`agent-default-model`) first if it points at `deepseek-official`.
+To bring the provider back, switch the bundle off on the Plugins page. The default model
+(`agent-default-model`) still names `deepseek-official`, so pick a model from your own provider
+before the first message.
 
 #### Find any other row to change
 

@@ -1,0 +1,14 @@
+# Take the official DeepSeek provider out of the Web GUI.
+#
+# Two base rows provide it. While they are on, a fresh profile shows a "DeepSeek"
+# card without a key on Settings, Models. The first visit then opens "Add an API
+# key to get started" for it. Disabling the rows removes the card and its models.
+# The prompt has no row left to offer, so dsh closes it at once. Its own switch
+# goes off too, so it cannot return with a later provider row.
+- id: llm-deepseek
+  disabled: true
+- id: llm-deepseek-account
+  disabled: true
+- id: ui-settings-models
+  config:
+    credentialOnboarding: false
