@@ -513,7 +513,7 @@ test('the dialog wraps text, labels itself, and honors reduced motion', async ()
   assert.equal(app.dialog().props['aria-labelledby'], 'lghc-title');
   assert.equal(all(app.dialog(), node => node.type === 'h3')[0].props.id, 'lghc-title');
 });
-test('floating panels portal to the body, outside the composer that clips fixed descendants', async () => {
+test('dock panels portal to the body; the dialog menu stays in the dialog', async () => {
   const host = fakeHost(profiles);
   const app = await open(host);
   // The switcher.
@@ -531,10 +531,13 @@ test('floating panels portal to the body, outside the composer that clips fixed 
   click(all(managed.dialog(), node => node.props['aria-haspopup'] === 'menu')[0]);
   await settle();
   const menu = byClass(managed.dialog(), 'lghc-menu')[0];
-  assert.ok(menu?.portal, 'menu renders through a portal');
-  assert.ok(managed.portalsToBody(), 'menu targets document.body');
-  // Nothing floating stays inside the dock subtree, where the composer seat would clip it.
-  const inside = app => ['lghc-pop', 'lghc-toast', 'lghc-menu'].flatMap(name => all(app.dock(), node => hasClass(node, name) && !node.portal));
+  // The menu stays inside the modal dialog. A modal dialog sits in the top layer, where the composer
+  // seat cannot clip it, and it makes the rest of the page inert, so a menu portaled to the body
+  // would render behind the dialog and ignore clicks.
+  assert.ok(menu, 'menu is open');
+  assert.equal(menu.portal, undefined, 'menu stays inside the dialog');
+  // Nothing floating from the dock stays inside the dock subtree, where the composer seat would clip it.
+  const inside = app => ['lghc-pop', 'lghc-toast'].flatMap(name => all(app.dock(), node => hasClass(node, name) && !node.portal));
   assert.deepEqual([...inside(app), ...inside(managed)], []);
 });
 test('Escape and ArrowDown work from the chip itself', async () => {
