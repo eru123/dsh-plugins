@@ -58,6 +58,20 @@ window.__ModuleLoader__.load({
       dirty: 'Unsaved changes',
       loading: 'Loading…',
       unavailable: 'The Dispatcher could not open.',
+      rules: 'Repository rules',
+      rulesHint: 'Where the Dispatcher clones a GitHub repository, and which workspace its sessions join. The most specific match wins. Instructions in the chat win for that task. The Dispatcher can also save a rule when you give it a standing instruction.',
+      rulesDefault: 'Without a match, each repository is cloned here and is its own workspace. The root is the default working folder above:',
+      ruleMatch: 'Match',
+      ruleMatchPh: 'payshield or payshield/*',
+      rulePath: 'Clone folder',
+      ruleWorkspace: 'Workspace',
+      wsRepo: 'Each repository',
+      wsShared: 'Shared folder',
+      ruleAdd: 'Add rule',
+      ruleRemove: 'Remove',
+      rulesSave: 'Save rules',
+      rulesEmpty: 'No rules yet.',
+      rulesBad: 'Could not save:',
       noModels: 'No models are available.',
       workdir: 'Default working directory',
       workdirHint: 'Where dispatched tasks run when the Dispatcher does not name a directory for them, and where the Dispatcher session itself lives. It picks a project per task; you set the fallback here.',
@@ -108,6 +122,20 @@ window.__ModuleLoader__.load({
       dirty: '有未保存的更改',
       loading: '加载中…',
       unavailable: '无法打开调度器。',
+      rules: '仓库规则',
+      rulesHint: '调度器把 GitHub 仓库克隆到哪里，以及其会话加入哪个工作区。最具体的匹配优先。聊天中的指令对当次任务优先。你给出长期指令时，调度器也可以保存为规则。',
+      rulesDefault: '无匹配时，每个仓库克隆到这里，并各自是一个工作区。root 指上方的默认工作目录：',
+      ruleMatch: '匹配',
+      ruleMatchPh: 'payshield 或 payshield/*',
+      rulePath: '克隆目录',
+      ruleWorkspace: '工作区',
+      wsRepo: '每个仓库',
+      wsShared: '共享目录',
+      ruleAdd: '添加规则',
+      ruleRemove: '删除',
+      rulesSave: '保存规则',
+      rulesEmpty: '还没有规则。',
+      rulesBad: '无法保存：',
       noModels: '没有可用的模型。',
       workdir: '默认工作目录',
       workdirHint: '调度器分派任务但未指定目录时的运行位置，也是调度器会话本身所在的目录。它会为每个任务选择项目；这里设置的是兜底值。',
@@ -156,6 +184,11 @@ window.__ModuleLoader__.load({
 .dshdp-panelHint{padding:24px;color:var(--dsw-alias-label-tertiary);font-size:13px}
 .dshdp-input{box-sizing:border-box;width:100%;min-width:0;height:30px;padding:0 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;font-size:12px}
 .dshdp-input:disabled{opacity:.55}
+.dshdp-rule{display:grid;grid-template-columns:minmax(110px,.8fr) minmax(180px,1.6fr) minmax(130px,.8fr) 76px;gap:8px;align-items:center}
+.dshdp-rule small{grid-column:1/-1;margin-top:-4px;color:var(--dsw-alias-label-tertiary);font-size:12px}
+.dshdp-ruleHead{color:var(--dsw-alias-label-tertiary);font-size:12px}
+.dshdp-code{font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px}
+@media (max-width:640px){.dshdp-rule{grid-template-columns:1fr 1fr}.dshdp-rule .dshdp-btn{justify-self:start}.dshdp-rule .dshdp-input[data-path]{grid-column:1/-1;order:-1}.dshdp-ruleHead{display:none}}
 /* The Dispatcher has no workspace of its own and must keep its preset: hide both pickers while it is the current session. */
 [data-dsh-dispatcher] [data-slot="conversation.hero.agentPreset"],
 [data-dsh-dispatcher] [data-slot="conversation.composer"] button[aria-haspopup="menu"][class*="_workspace"],
@@ -250,6 +283,66 @@ window.__ModuleLoader__.load({
     }
 
     /** Settings > Dispatcher. */
+    const RULES_ROUTE = 'api/local.dispatcher-rules'
+    /** Repository rules live in a Host file, not the settings document, so this block loads and saves on its own. */
+    function RulesBlock({ t, writable }) {
+      const [state, setState] = useState(null) // { rules, root, defaultRule } | 'error'
+      const [draft, setDraft] = useState([])
+      const [busy, setBusy] = useState(false)
+      const [message, setMessage] = useState(null)
+      const load = useCallback(async () => {
+        try {
+          const response = await fetch(RULES_ROUTE, { headers: { accept: 'application/json' } })
+          const data = await response.json()
+          if (!response.ok || !Array.isArray(data?.rules)) throw new Error(data?.error ?? 'unavailable')
+          setState(data); setDraft(data.rules.map(rule => ({ ...rule })))
+        } catch { setState('error') }
+      }, [])
+      useEffect(() => { void load() }, [load])
+      useEffect(() => {
+        if (message === null) return
+        const timer = setTimeout(() => setMessage(null), 4000)
+        return () => clearTimeout(timer)
+      }, [message])
+      if (state === null) return jsx('p', { className: 'dshdp-message', children: t('loading') })
+      if (state === 'error') return jsxs('div', { className: 'dshdp-actions', children: [jsx('p', { className: 'dshdp-message', children: t('unavailable') }), jsx('button', { type: 'button', className: 'dshdp-btn', onClick: () => { setState(null); void load() }, children: t('retry') })] })
+      const dirty = JSON.stringify(draft) !== JSON.stringify(state.rules)
+      const edit = (index, patch) => setDraft(rules => rules.map((rule, i) => (i === index ? { ...rule, ...patch } : rule)))
+      const save = async () => {
+        setBusy(true)
+        try {
+          const response = await fetch(RULES_ROUTE, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ rules: draft }) })
+          const data = await response.json()
+          if (!response.ok) { setMessage(`${t('rulesBad')} ${data?.error ?? response.status}`); return }
+          setState(data); setDraft(data.rules.map(rule => ({ ...rule }))); setMessage(t('saved'))
+        } catch { setMessage(t('saveFailed')) } finally { setBusy(false) }
+      }
+      const disabled = !writable || busy
+      return jsxs('div', { className: 'dshdp-block', children: [
+        jsxs('div', { className: 'dshdp-blockHead', children: [
+          jsx('strong', { children: t('rules') }),
+          jsx('p', { className: 'dshdp-hint', children: t('rulesHint') }),
+          jsxs('p', { className: 'dshdp-hint', children: [t('rulesDefault'), ' ', jsx('span', { className: 'dshdp-code', children: state.defaultRule.path.replace('{root}', state.root) })] }),
+        ] }),
+        draft.length === 0 ? jsx('p', { className: 'dshdp-message', children: t('rulesEmpty') }) : jsxs('div', { className: 'dshdp-rule dshdp-ruleHead', children: [jsx('span', { children: t('ruleMatch') }), jsx('span', { children: t('rulePath') }), jsx('span', { children: t('ruleWorkspace') }), jsx('span', {})] }),
+        ...draft.map((rule, index) => jsxs('div', { className: 'dshdp-rule', key: rule.id ?? index, children: [
+          jsx('input', { className: 'dshdp-input dshdp-code', 'aria-label': t('ruleMatch'), placeholder: t('ruleMatchPh'), value: rule.match, spellCheck: false, disabled, onChange: e => edit(index, { match: e.target.value }) }),
+          jsx('input', { className: 'dshdp-input dshdp-code', 'data-path': true, 'aria-label': t('rulePath'), placeholder: '/workspace/{owner}/{repo}', value: rule.path, spellCheck: false, disabled, onChange: e => edit(index, { path: e.target.value }) }),
+          jsxs('select', { className: 'dshdp-select', 'aria-label': t('ruleWorkspace'), value: rule.workspace, disabled, onChange: e => edit(index, { workspace: e.target.value }), children: [
+            jsx('option', { value: 'repo', children: t('wsRepo') }), jsx('option', { value: 'shared', children: t('wsShared') }),
+          ] }),
+          jsx('button', { type: 'button', className: 'dshdp-btn', disabled, onClick: () => setDraft(rules => rules.filter((_, i) => i !== index)), children: t('ruleRemove') }),
+          rule.note ? jsx('small', { children: rule.note }) : null,
+        ] })),
+        jsxs('div', { className: 'dshdp-actions', children: [
+          jsx('button', { type: 'button', className: 'dshdp-btn', disabled, onClick: () => setDraft(rules => [...rules, { match: '', path: '{root}/{owner}/{repo}', workspace: 'repo' }]), children: t('ruleAdd') }),
+          jsx('button', { type: 'button', className: 'dshdp-btn', 'data-primary': true, disabled: disabled || !dirty, onClick: save, children: busy ? t('loading') : t('rulesSave') }),
+          dirty && !busy ? jsx('span', { className: 'dshdp-flash', children: t('dirty') }) : null,
+          message === null ? null : jsx('span', { className: 'dshdp-flash', role: 'status', children: message }),
+        ] }),
+      ] })
+    }
+
     function DispatcherSection({ t, close, form, catalog, actions }) {
       const snapshot = React.useSyncExternalStore(fn => form.subscribe(fn), () => form.getSnapshot())
       const ready = snapshot.status === 'ready' && snapshot.value !== undefined
@@ -393,6 +486,8 @@ window.__ModuleLoader__.load({
           flash === 'saved' ? jsx('span', { className: 'dshdp-flash', role: 'status', children: t('saved') }) : null,
           flash === 'saveFailed' ? jsx('span', { className: 'dshdp-flash', role: 'alert', children: t('saveFailed') }) : null,
         ] }),
+
+        jsx(RulesBlock, { t, writable }),
       ] })
     }
 

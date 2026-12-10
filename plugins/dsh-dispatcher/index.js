@@ -17,6 +17,11 @@ import { homedir } from 'node:os'
 import { Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { createTaskRelay } from './relay.js'
+import { createRuleStore, planRepo, DEFAULT_RULE } from './rules.js'
+
+/** Host route the Settings tab uses to read and edit repository rules. */
+export const RULES_ROUTE = '/api/local.dispatcher-rules'
+const json = (status, value) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
 
 export const SETTINGS_NS = 'dispatcher'
 
@@ -60,6 +65,15 @@ export default class Dispatcher extends Service {
     super(ctx, 'dispatcher')
     this.config = config
     this.relay = createTaskRelay(ctx)
+    this.rules = createRuleStore()
+
+    // Settings reads and replaces the rule list here; chat edits go through the tools.
+    ctx.inject(['connection'], scoped => {
+      scoped.effect(() => scoped.connection.fetch.register({
+        path: RULES_ROUTE, methods: ['GET', 'POST'], requestBody: 'buffered',
+        fetch: request => this.handleRules(request),
+      }), 'dispatcher: repository rules route')
+    })
 
     // The Dispatcher session is permanent: refuse plain archive while it is the current one.
     // (Rotating on "clear" repoints this pointer first, so the old conversation archives fine.)
@@ -107,6 +121,29 @@ export default class Dispatcher extends Service {
     const route = this.config.modes.get().find(m => m.id === id)
     if (route === undefined || route.provider === '' || route.model === '') return undefined
     return { provider: route.provider, model: route.model, ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}) }
+  }
+
+  /** Rule list plus the defaults the Settings tab shows. */
+  rulesState() {
+    return { rules: this.rules.list(), root: this.defaultCwd(), defaultRule: DEFAULT_RULE, file: this.rules.file }
+  }
+
+  async handleRules(request) {
+    try {
+      if (request.method === 'GET') return json(200, this.rulesState())
+      if (!request.headers.get('content-type')?.startsWith('application/json')) return json(415, { error: 'Send JSON.' })
+      const body = await request.json()
+      if (!Array.isArray(body?.rules)) return json(400, { error: 'Send { rules: [...] }.' })
+      this.rules.replaceAll(body.rules)
+      return json(200, this.rulesState())
+    } catch (error) {
+      return json(400, { error: error instanceof Error ? error.message : 'Invalid rules.' })
+    }
+  }
+
+  /** Clone and workspace folders for a repository, by rule and by any explicit override. */
+  planRepo(repo, overrides = {}) {
+    return planRepo(repo, { rules: this.rules.list(), root: this.defaultCwd(), ...overrides })
   }
 
   /** Configured default working directory for dispatched tasks (always set; schema default). */

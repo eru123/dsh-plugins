@@ -3,7 +3,11 @@ import assert from 'node:assert/strict'
 import { setImmediate as drain } from 'node:timers/promises'
 import test from 'node:test'
 import { formatSessionReferenceMention, parseSessionReferenceText } from '@deepseek-ai/dsh-session-reference'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createTaskRelay } from './relay.js'
+import { checkRule, planRepo } from './rules.js'
 import { apply, sanitizeBrief } from './tools.js'
 
 const blocks = text => [{ type: 'text', text }]
@@ -177,4 +181,39 @@ test('brief mentions that would fail the receiving step are sent as plain text',
   assert.deepEqual(result.brief_changes, [{ label: 'Existing project', reason: 'target' }]); assert.match(result.note, /plain text/)
   await h.dispatch({ ...taskFor('ghost'), task: `Review ${mention('target', 'Existing project')}` })
   assert.equal(h.ghosts[0].options.prompt[0].text, `Review ${mention('target', 'Existing project')}`)
+})
+
+test('repository sessions start in the clone and join the rule\'s workspace', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-dispatch-ws-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const h = host()
+  const rules = [checkRule({ match: 'payshield', path: `${root}/payshield/{repo}`, workspace: 'shared' })]
+  h.ctx.dispatcher.planRepo = (repo, overrides) => planRepo(repo, { rules, root, ...overrides })
+  const workspaces = [], creates = []
+  Object.assign(h.ctx.workspaceRegistry, {
+    async resolveByPath(path) { return workspaces.find(w => w.path === path) },
+    async create(path) {
+      const ws = { id: `ws-${workspaces.length + 1}`, path, title: path.split('/').at(-1), sessionIds: [], async attachSession(id) { this.sessionIds.push(id) } }
+      workspaces.push(ws); return ws
+    },
+  })
+  const create = h.ctx.sessionController.create
+  h.ctx.sessionController.create = async request => { creates.push(request); return create(request) }
+
+  await assert.rejects(h.dispatch({ target: 'new', task: 'Fix rate limits', repo: 'payshield/api' }), /not cloned/)
+  for (const repo of ['api', 'web']) mkdirSync(join(root, 'payshield', repo, '.git'), { recursive: true })
+  const first = await h.dispatch({ target: 'new', task: 'Fix rate limits', repo: 'payshield/api' })
+  const second = await h.dispatch({ target: 'new', task: 'Update footer', repo: 'payshield/web' })
+  assert.equal(workspaces.length, 1, 'one shared workspace, reused')
+  assert.deepEqual(workspaces[0].sessionIds, [first.session_id, second.session_id])
+  assert.deepEqual(creates.map(c => c.cwd), [join(root, 'payshield/api'), join(root, 'payshield/web')])
+  assert.equal(first.workspace.path, join(root, 'payshield')); assert.equal(first.workspace.created, true); assert.equal(second.workspace.created, false)
+
+  // Default rule: the repository folder is the workspace, so the session starts at its root.
+  mkdirSync(join(root, 'eru123', 'prui', '.git'), { recursive: true })
+  const own = await h.dispatch({ target: 'new', task: 'Refactor button', repo: 'eru123/prui' })
+  assert.equal(own.workspace.path, join(root, 'eru123/prui'))
+  assert.deepEqual(creates.at(-1), { workspaceId: own.workspace.id })
+  const ghost = await h.dispatch({ target: 'ghost', task: 'Run tests', repo: 'eru123/prui' })
+  assert.equal(h.ghosts.at(-1).options.cwd, join(root, 'eru123/prui')); assert.equal(ghost.target, 'ghost')
 })

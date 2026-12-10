@@ -12,6 +12,8 @@ and never appears in the session list.
 | Sidebar | A **Dispatcher** row directly below *Automation tasks*. Clicking opens the Dispatcher conversation (created on first use). |
 | Settings, Dispatcher tab | Planning model, a model per task mode (smart, fast, instant, coding, writing, analysis, research, review), *Open Dispatcher*, *Clear / start fresh*. |
 | Dispatcher chat | Converses and plans; dispatches through `list_sessions`, `read_session`, `dispatch_task`. When it names a session, it writes that session's ready-made mention, so the reply shows an interactive chip. |
+| Light tasks | Cloning or fetching a repository, making a folder, and reading status or a README happen in the Dispatcher itself. Project edits, builds and tests still go to a session. |
+| Settings, repository rules | Where each GitHub repository is cloned, and the workspace its sessions join. Rules can also be saved from chat. |
 | Ghost tasks | Run as subagent children of the Dispatcher (`delivery: 'parent'`); the result arrives in the Dispatcher chat as a settlement notice; the child is disposed afterwards. It is hidden from the sidebar (`origin: 'subagent'`). |
 
 Routing heuristics live in the preset persona (`cordis.patch.yml`). Model routing has three levels.
@@ -38,6 +40,27 @@ Subscriptions live in Host memory. Restarting the Host or unloading the Dispatch
 pending notices. Ghost tasks use the built-in subagent settlement notice. They do not subscribe a
 second time.
 
+## Repositories and workspaces
+
+Ask for work on a repository, for example: "Clone eru123/prui and start a session to refactor the button". The Dispatcher then:
+
+1. Calls `plan_repo`. It returns the clone folder and the workspace from your rules. It also says whether the repository is already cloned.
+2. Runs the GitHub runner's `resolve`. A profile whose login matches the owner is used without asking. Otherwise the only profile that can read the repository is used. When that's still unclear, it asks you with `ask_user_question`.
+3. Clones with `--profile`, or reuses an existing clone.
+4. Calls `dispatch_task` with `repo`. The new session starts in the clone and joins the workspace. The workspace is created on first use and reused after.
+5. Runs `assign` so the new session fetches and pushes with the same profile.
+
+Rules are matched by owner (`payshield`), `OWNER/REPO`, or a pattern with `*` (`payshield/*`, `eru123/dsh-*`). The most specific match wins. Each rule sets a clone folder template (`{root}`, `{owner}`, `{repo}`, `~/`) and a workspace mode:
+
+| Mode | Workspace | Session starts in |
+| --- | --- | --- |
+| Each repository (default) | The clone folder | The clone folder |
+| Shared folder | The folder that holds the clone, for example `/workspace/payshield` | The clone folder, filed under the shared workspace |
+
+Without a matching rule, a repository goes to `{root}/{owner}/{repo}` and is its own workspace. `{root}` is the default working directory. Instructions in the chat beat rules for that task. A standing instruction becomes a rule after one confirming question (`save_repo_rule`).
+
+Rules live in `~/.dsh/dispatcher/repo-rules.json`, because the Host cannot write the settings document. The Settings tab edits the same file through the `/api/local.dispatcher-rules` route.
+
 ## Mentions in briefs
 
 A `#` mention inside a brief makes the receiving session load a snapshot of that session. The Host
@@ -48,9 +71,10 @@ unchanged, and the persona asks the Dispatcher to keep it when the task needs th
 
 ## Files
 
-- `index.js`: Host. The `ctx.dispatcher` service: settings schema, archive guard, planning-model sync. It is a default-exported `Service`.
+- `index.js`: Host. The `ctx.dispatcher` service: settings schema, archive guard, planning-model sync, repository rules and their route. It is a default-exported `Service`.
+- `rules.js`: repository rule matching, clone and workspace planning, and the rule file store.
 - `relay.js` tracks accepted prompts and delivers their closing notices to the originating Dispatcher.
-- `tools.js`: Host. The three model-facing tools, mounted inside the `dispatcher` preset.
+- `tools.js`: Host. The model-facing tools (`list_sessions`, `read_session`, `dispatch_task`, `plan_repo`, `save_repo_rule`, `remove_repo_rule`), mounted inside the `dispatcher` preset.
 - `client.js`: Browser. Sidebar row, redirect panel, Settings tab. Hand-authored Client Modules format.
 - `cordis.patch.yml`: inserts the `dispatcher` Host row and the `preset-dispatcher` declaration. The preset is a copy of the shipped `standard` roster with the persona and tools.
 - `node_modules`: a symlink to the DSH installation's `node_modules`. Host-side `@deepseek-ai/*` imports resolve to the **same** package instances. This is required: a second copy would break service identity.

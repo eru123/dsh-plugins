@@ -32,10 +32,10 @@ export function apply(ctx) {
     scoped.effect(() => () => api.dispose(), 'github connector: sign-in flows');
   });
   ctx.inject(['systemPrompt'], scoped => {
-    scoped.systemPrompt.section({ name: 'local:github-connector', order: 470, text: 'For GitHub operations with the session profile, use the normal shell tool: node "$DSH_GITHUB_RUNNER" git ls-remote OWNER/REPO, git clone OWNER/REPO [DIRECTORY], git fetch OWNER/REPO, git push OWNER/REPO BRANCH, or gh whoami. Replace the arguments after the runner path. Ordinary git and gh do not use the selection. If no profile is selected, direct the user to the GitHub profile chip beside the composer. Never read or print connector secrets or bypass a sandbox denial.' });
+    scoped.systemPrompt.section({ name: 'local:github-connector', order: 470, text: 'For GitHub operations, use the normal shell tool with the connector runner: node "$DSH_GITHUB_RUNNER" git ls-remote OWNER/REPO, git clone OWNER/REPO [DIRECTORY], git fetch OWNER/REPO, git push OWNER/REPO BRANCH, or gh whoami. These use the session\'s selected profile; put --profile NAME first to use another one. Before cloning a repository, run node "$DSH_GITHUB_RUNNER" resolve OWNER/REPO. If it names a profile, use it with --profile and tell the user which one in a few words. If profile is null, ask the user to choose among its candidates, or to set up a profile when there are none. node "$DSH_GITHUB_RUNNER" profiles lists profiles, and assign SESSION_ID NAME sets the profile of a session you created. Ordinary git and gh do not use these profiles. Never read or print connector secrets or bypass a sandbox denial.' });
   });
   ctx.shellEnv.register({ name: 'github-connector', variables: {
-    DSH_GITHUB_RUNNER: { description: 'Run selected-profile GitHub operations with node "$DSH_GITHUB_RUNNER".' },
+    DSH_GITHUB_RUNNER: { description: 'Run GitHub operations with a connector profile: node "$DSH_GITHUB_RUNNER" [--profile NAME] git|gh ..., or profiles, resolve OWNER/REPO, assign SESSION_ID NAME.' },
     DSH_GITHUB_NAMESPACE: { description: 'DSH profile namespace for the GitHub session selection.' },
   }, resolve: ({ agent }) => agent ? { DSH_GITHUB_RUNNER: api.runner, DSH_GITHUB_NAMESPACE: namespace } : {} });
 }

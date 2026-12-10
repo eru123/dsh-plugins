@@ -58,6 +58,29 @@ node "$DSH_GITHUB_RUNNER" git fetch acme/widgets
 node "$DSH_GITHUB_RUNNER" git push acme/widgets feature/docs
 ```
 
+### Let the agent pick the profile
+
+The agent can choose a profile itself, so you only answer when it can't tell:
+
+```sh
+node "$DSH_GITHUB_RUNNER" profiles                      # names, types and logins; no secrets
+node "$DSH_GITHUB_RUNNER" resolve payshield/api         # the profile that fits this repository
+node "$DSH_GITHUB_RUNNER" --profile work git clone payshield/api /workspace/payshield/api
+node "$DSH_GITHUB_RUNNER" assign SESSION_ID work        # give a session it created that profile
+```
+
+`resolve` prints JSON with `profile`, `reason` and `candidates`. It decides in this order:
+
+| Case | Result |
+| --- | --- |
+| One profile's GitHub login, or its name, equals the owner | That profile, without a network check. |
+| The repository is public | The session's selected profile, else ask among all profiles. |
+| Exactly one profile can read the repository (`git ls-remote`) | That profile. |
+| More than one profile can read it | The session's selection when it is one of them, else ask among them. |
+| No profile can read it, or none exist | Ask among all profiles, or set one up. |
+
+When `profile` is `null`, the agent asks you with `candidates` as the choices. `--profile` must come first. The runner prints the profile it uses on standard error.
+
 `whoami` reports the GitHub login for token and sign-in profiles. SSH profiles support Git only. Fetch writes `FETCH_HEAD`; it does not merge. Push sends the named local branch to the same remote branch, without force. The runner does not accept arbitrary GitHub CLI commands, remote URLs, or other hosts. GitHub Enterprise is not supported.
 
 ## Security and lifecycle
