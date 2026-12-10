@@ -12,8 +12,9 @@ const FROM = 'DeepSeek Harness'
 const TO = 'SKIDDPH Harness'
 
 let files = 0, hits = 0
+// Every package with a browser bundle, not only dsh-client-ui-*: dsh 0.2.3 names the product in
+// dsh-client-remote-connection too, and new packages keep arriving.
 for (const dir of readdirSync(N)) {
-  if (!dir.startsWith('dsh-client-ui-')) continue
   const path = join(N, dir, 'lib', 'client.js')
   if (!existsSync(path)) continue
   const src = readFileSync(path, 'utf8')
