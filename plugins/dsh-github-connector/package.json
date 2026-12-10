@@ -1,0 +1,17 @@
+{
+  "name": "@local/dsh-github-connector",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Use a separate GitHub authentication profile for each DSH session.",
+  "type": "module",
+  "engines": { "node": ">=22", "dsh": "0.2.2-rc.5" },
+  "os": ["linux"],
+  "bin": { "dsh-github-profile": "./auth.mjs" },
+  "exports": { ".": "./index.js", "./client": "./client.js", "./locale/*.json": "./locale/*.json", "./icon": "./icon.svg" },
+  "files": ["index.js", "client.js", "api.mjs", "auth.mjs", "device.mjs", "helper.mjs", "run.mjs", "selection.mjs", "cordis.patch.yml", "locale", "icon.svg", "README.md", "*.test.mjs"],
+  "scripts": { "test": "node --test *.test.mjs" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": { "platform": "web", "immediately": true, "inject": ["@deepseek-ai/dsh-client-ui-conversation", "@deepseek-ai/dsh-client-locale"] }
+  }
+}
