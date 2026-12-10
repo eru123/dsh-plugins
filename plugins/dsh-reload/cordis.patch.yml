@@ -1,0 +1,4 @@
+# @local/dsh-reload bundle patch: one Host row that watches the dshxd console for restart requests.
+- insert:
+    - id: dsh-reload
+      name: '@local/dsh-reload'

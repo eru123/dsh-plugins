@@ -1,0 +1,26 @@
+{
+  "plugins": [
+    "dsh-no-official",
+    "dsh-usage",
+    "dsh-dispatcher",
+    "dsh-skill-mention",
+    "dsh-session-mention",
+    "dsh-sidebar-tweaks",
+    "dsh-brand",
+    "dsh-writing-style",
+    "dsh-mcp-searxng",
+    "dsh-session-archive",
+    "dsh-paths",
+    "dsh-github-connector",
+    "dsh-files",
+    "dsh-reload"
+  ],
+  "corePatches": [
+    "core-patches/input-triggers.mjs",
+    "plugins/dsh-dispatcher/patch-sidebar-fixed-row.mjs",
+    "plugins/dsh-dispatcher/patch-sidebar-hidden-sessions.mjs",
+    "core-patches/brand-wording.mjs",
+    "core-patches/chat-loader-phrase.mjs",
+    "plugins/dsh-brand/patch-frontend.mjs"
+  ]
+}

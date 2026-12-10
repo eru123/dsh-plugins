@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Reload",
+    "description": "In the dshxd container, DSH restarts by itself to load plugin changes: it waits until no session is busy, then open pages reload when it is back. Agents restart it with dshxd restart."
+  }
+}

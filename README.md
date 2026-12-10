@@ -11,6 +11,7 @@ The facts below were verified against DSH 0.2.2-rc.5 on this machine.
 
 - [dsh-dispatcher](plugins/dsh-dispatcher/)
 - [dsh-files](plugins/dsh-files/)
+- [dsh-reload](plugins/dsh-reload/)
 - [dsh-github-connector](plugins/dsh-github-connector/)
 - [dsh-mcp-searxng](plugins/dsh-mcp-searxng/)
 - [dsh-skill-mention](plugins/dsh-skill-mention/)
@@ -22,6 +23,10 @@ The facts below were verified against DSH 0.2.2-rc.5 on this machine.
 - [dsh-usage](plugins/dsh-usage/)
 - [dsh-session-archive](plugins/dsh-session-archive/)
 - [dsh-no-official](plugins/dsh-no-official/)
+
+## In the dshxd image
+
+[dshxd](https://github.com/eru123/dshxd) builds these plugins into its image. `dshxd.json` lists the plugins it links into the `web` profile, in bundle order, and the patch scripts it runs. Add a new plugin to that list, and dshxd installs it after its next "Update plugins". Plugins left out of the list are not linked.
 
 ## Editing the DSH configuration
 

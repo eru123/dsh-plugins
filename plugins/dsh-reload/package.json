@@ -1,0 +1,24 @@
+{
+  "name": "@local/dsh-reload",
+  "version": "1.0.0",
+  "private": true,
+  "description": "In the dshxd container, restarts DSH to load plugin changes once every session is idle, and reloads open pages when it is back.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "icon": "./icon.svg",
+  "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md", "index.test.mjs"],
+  "scripts": { "test": "node --test *.test.mjs" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-locale"]
+    }
+  }
+}
