@@ -8,7 +8,7 @@ Install from this checkout with Plugin Manager: `install_bundle` with the absolu
 
 Then open a session. The **GitHub profile** chip sits beside the message box.
 
-Target: DSH Web `0.2.2-rc.5`, Linux, Node.js 22 or later, and Git. SSH profiles also need OpenSSH. The DSH host must reach `github.com` and `api.github.com`. For containers, mount a private persistent volume at `~/.dsh` before setup.
+Target: DSH Web `0.2.2-rc.5` through 0.2.x, Linux, Node.js 22 or later, and Git. SSH profiles also need OpenSSH. The DSH host must reach `github.com` and `api.github.com`. For containers, mount a private persistent volume at `~/.dsh` before setup.
 
 ## Create profiles
 
