@@ -43,6 +43,8 @@ Do not put a token in command arguments or a chat message. `node auth.mjs list` 
 
 Choose the **GitHub profile** chip beside the message box, then pick a profile. **No profile** clears the selection. A short notice confirms the switch and offers **Undo**. The list refreshes when you return to the browser window. Without any profile, the chip reads **Set up GitHub** and opens the dialog. You can also use `/github-profile select work`, `/github-profile list`, or `/github-profile clear`.
 
+On screens up to 640 pixels wide, the chip shows only the avatar and a status dot. The list opens as a bottom sheet; swipe it down, tap outside, or press **Close** to dismiss it. The dialog fills the screen, and each profile's **⋯** button opens an action sheet.
+
 The chip and dialog talk to the DSH host through a connector route. They add no row to the chat. The slash commands do add a command row.
 
 Ask the agent to use the connector. For example: “Use this session’s GitHub profile to list branches in `acme/widgets`.” The runner accepts these commands from a DSH agent shell:

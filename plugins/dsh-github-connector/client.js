@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
       network: 'Cannot reach the DSH host.', badResponse: 'The DSH host returned an unexpected response.', requestFailed: 'The request failed.',
       scoped: 'Connector commands only', restriction: 'Only connector commands use this profile. Ordinary Git commands do not.',
       setUp: 'Set up GitHub', popTitle: 'GitHub profile for this session', nowUsing: 'Now using', cleared: 'No GitHub profile in this session', undo: 'Undo',
-      switching: 'Switching…',
+      switching: 'Switching…', sheetSub: 'For this session · connector commands only',
       // Profiles list
       title: 'GitHub profiles', subtitle: 'Used by connector commands for git push, pull requests and API calls in this session.', close: 'Close',
       applied: 'Changes apply immediately', missing: 'This profile no longer exists on the DSH host.',
@@ -48,7 +48,7 @@ window.__ModuleLoader__.load({
       network: '无法连接 DSH 主机。', badResponse: 'DSH 主机返回了意外的响应。', requestFailed: '请求失败。',
       scoped: '仅限连接器命令', restriction: '只有连接器命令使用此配置。普通 Git 命令不会使用。',
       setUp: '设置 GitHub', popTitle: '当前会话的 GitHub 配置', nowUsing: '已切换到', cleared: '当前会话不使用 GitHub 配置', undo: '撤销',
-      switching: '正在切换…',
+      switching: '正在切换…', sheetSub: '当前会话 · 仅限连接器命令',
       title: 'GitHub 配置', subtitle: '当前会话中，连接器命令使用它进行 git push、拉取请求和 API 调用。', close: '关闭',
       applied: '更改立即生效', missing: 'DSH 主机上已不存在此配置。',
       more: '更多操作：', copyKey: '复制公钥', viewGithub: '在 GitHub 上查看', remove: '移除…',
@@ -76,11 +76,12 @@ window.__ModuleLoader__.load({
     const post = body => ({ method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) });
 
     // Every color is a host theme token, so the UI follows the dark or light setting.
-    // Only the backdrop needs literal colors, because a backdrop does not inherit CSS variables.
+    // Only the dimming overlays use literal colors: the dialog backdrop does not inherit CSS variables,
+    // and the mobile sheets share its rule so both dim the page the same way.
     const css = `
 .lghc>dialog[open]{display:flex;flex-direction:column}
-.lghc>dialog::backdrop{background:rgba(0,0,0,.4)}
-body[data-ds-dark-theme] .lghc>dialog::backdrop{background:rgba(0,0,0,.62)}
+.lghc>dialog::backdrop,.lghc-scrim{background:rgba(0,0,0,.4)}
+body[data-ds-dark-theme] .lghc>dialog::backdrop,body[data-ds-dark-theme] .lghc-scrim{background:rgba(0,0,0,.62)}
 .lghc *{box-sizing:border-box}
 .lghc-dlg{width:min(36rem,94vw);max-height:min(44rem,88vh);padding:0;overflow:hidden;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent);font-family:inherit;font-size:calc(13px + var(--dsh-content-font-delta,0px));line-height:1.5;white-space:normal}
 .lghc-title:focus{outline:none}
@@ -188,10 +189,54 @@ body[data-ds-dark-theme] .lghc-float{color-scheme:dark}
 .lghc-check{flex:none;color:var(--dsw-alias-label-primary)}
 .lghc-toast{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-on-color);box-shadow:var(--dsw-elevation-prominent)}
 .lghc-toast-btn{padding:2px 8px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.lghc-chip-compact{position:relative;justify-content:center;width:22px;margin:0 4px;padding:0;border-color:transparent;overflow:visible}
+.lghc-chip-compact::after{content:"";position:absolute;inset:-11px}
+.lghc-chip-compact .lghc-spin{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.lghc-chip-dot{position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;background:var(--dsw-alias-state-success-primary);box-shadow:0 0 0 2px var(--dsw-alias-bg-layer-2)}
+.lghc-scrim{position:fixed;inset:0;z-index:49;animation:lghc-fade .18s ease-out}
+.lghc-pop.lghc-sheet{position:fixed;left:0;right:0;bottom:0;z-index:50;width:auto;max-height:80dvh;overflow:auto;padding:6px 0 calc(10px + env(safe-area-inset-bottom,0px));border:0;border-top:1px solid var(--dsw-alias-border-l2);border-radius:18px 18px 0 0;font-size:calc(15px + var(--dsh-content-font-delta,0px));animation:lghc-up .22s ease-out;touch-action:pan-y}
+.lghc-grab{width:36px;height:5px;margin:4px auto 8px;border-radius:3px;background:var(--dsw-alias-border-l3)}
+.lghc-sheet-head{display:flex;align-items:center;gap:10px;padding:2px 16px 10px}
+.lghc-sheet-head .lghc-title{font-size:17px}
+.lghc-sheet .lghc-opt{min-height:60px;gap:14px;padding:8px 16px;border-radius:0}
+.lghc-sheet .lghc-mi{min-height:50px;gap:14px;padding:0 16px;border-radius:0;font-size:inherit}
+.lghc-sheet .lghc-sep{margin:6px 16px}
+.lghc-sheet .lghc-alert{margin:6px 16px}
+.lghc-toast.lghc-toast-full{padding:10px 8px 10px 14px;border-radius:var(--dsw-radius-lg);font-size:calc(14px + var(--dsh-content-font-delta,0px))}
+.lghc-toast-full .lghc-toast-btn{margin-left:auto;min-height:36px;padding:0 12px}
+.lghc-action-root{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;justify-content:flex-end;padding:0 10px calc(10px + env(safe-area-inset-bottom,0px))}
+.lghc-action-root>.lghc-scrim{z-index:0}
+.lghc-action{position:relative;z-index:1;display:grid;gap:8px;animation:lghc-up .22s ease-out}
+.lghc-action-grp{overflow:hidden;border-radius:14px;background:var(--dsw-alias-bg-layer-2)}
+.lghc-action-head{padding:10px 12px;border-bottom:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary);font-size:13px;text-align:center;overflow-wrap:anywhere}
+.lghc-action-head b{color:var(--dsw-alias-label-primary)}
+.lghc-action .lghc-mi{justify-content:center;min-height:54px;border-radius:0;border-bottom:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-link);font-size:17px}
+.lghc-action .lghc-mi:last-child{border-bottom:0}
+.lghc-action .lghc-mi-danger{color:var(--dsw-alias-state-error-primary)}
+.lghc-action-cancel{min-height:54px;border:0;border-radius:14px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-link);font:inherit;font-size:17px;font-weight:600;cursor:pointer}
+@media (max-width:640px){
+.lghc-dlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;font-size:calc(15px + var(--dsh-content-font-delta,0px))}
+.lghc-head{padding:calc(8px + env(safe-area-inset-top,0px)) 10px 10px 14px}
+.lghc-head .lghc-btn-icon{width:40px;height:40px}
+.lghc-body-list{padding:6px}
+.lghc-pick{min-height:64px;padding:12px}
+.lghc-kebab{width:40px;height:40px}
+.lghc-btn{height:40px}
+.lghc-btn-sm{height:36px}
+.lghc-input{height:44px;font-size:16px}
+.lghc-seg-btn{min-height:40px}
+.lghc-foot{flex-direction:column;align-items:stretch;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
+.lghc-foot .lghc-hint{text-align:center}
+.lghc-addrow{margin:0;height:46px;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-on-color)}
+.lghc-addrow:hover{background:var(--dsw-alias-button-primary-hover)}
+.lghc-confirm{margin:2px 6px 8px}
+}
+@keyframes lghc-up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes lghc-fade{from{opacity:0}to{opacity:1}}
 @keyframes lghc-spin{to{transform:rotate(360deg)}}
 @keyframes lghc-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @keyframes lghc-pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
-@media (prefers-reduced-motion:reduce){.lghc-body,.lghc-spin,.lghc-success-icon,.lghc-menu,.lghc-pop,.lghc-toast,.lghc-item,.lghc-radio,.lghc-btn{animation:none;transition:none}}
+@media (prefers-reduced-motion:reduce){.lghc-body,.lghc-spin,.lghc-success-icon,.lghc-menu,.lghc-pop,.lghc-toast,.lghc-scrim,.lghc-action,.lghc-item,.lghc-radio,.lghc-btn{animation:none;transition:none}}
 `;
 
     // ---- icons ----
@@ -272,7 +317,22 @@ body[data-ds-dark-theme] .lghc-float{color-scheme:dark}
     }
     const remaining = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     // Portaled panels leave the .lghc scope, so they carry their own theme class and key handling.
-    const float = (props, ...children) => createPortal(h('div', { className: 'lghc lghc-float', ...props }, ...children), document.body);
+    const float = (props, ...children) => createPortal(h('div', { ...props, className: 'lghc lghc-float' + (props.className ? ' ' + props.className : '') }, ...children), document.body);
+    // Phones get a bottom sheet, an action sheet and a full-screen dialog in place of floating panels,
+    // because a panel anchored to the chip runs off a narrow screen.
+    const narrowQuery = '(max-width: 640px)';
+    const isNarrow = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && !!window.matchMedia(narrowQuery).matches;
+    function useNarrow() {
+      const [narrow, setNarrow] = React.useState(isNarrow());
+      React.useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+        const query = window.matchMedia(narrowQuery);
+        const update = () => setNarrow(!!query.matches);
+        query.addEventListener?.('change', update);
+        return () => query.removeEventListener?.('change', update);
+      }, []);
+      return narrow;
+    }
 
     function Avatar({ name, login, size }) {
       const [broken, setBroken] = React.useState(false);
@@ -299,6 +359,8 @@ body[data-ds-dark-theme] .lghc-float{color-scheme:dark}
       const dialog = React.useRef(null);
       const chip = React.useRef(null);
       const popRef = React.useRef(null);
+      const narrow = useNarrow();
+      const drag = React.useRef(null);
       const serial = React.useRef(0);
       const inFlight = React.useRef(false);
       const listedAt = React.useRef(0);
@@ -358,6 +420,17 @@ body[data-ds-dark-theme] .lghc-float{color-scheme:dark}
         const height = typeof window !== 'undefined' ? window.innerHeight : undefined;
         return rect && Number.isFinite(height) ? { left: Math.max(8, rect.left), bottom: height - rect.top + 6 } : { left: 8, bottom: 56 };
       };
+      // On a phone the toast spans the screen above the composer, so it never covers the send button.
+      // The composer seat is the nearest ancestor of the chip tall enough to hold the message box.
+      const toastAt = () => {
+        if (!narrow) return anchor();
+        const height = typeof window !== 'undefined' ? window.innerHeight : undefined;
+        for (let node = chip.current?.parentElement; node && node !== document.body; node = node.parentElement) {
+          const rect = node.getBoundingClientRect?.();
+          if (rect && Number.isFinite(height) && rect.height >= 90 && rect.height < height * 0.6) return { full: true, bottom: height - rect.top + 8 };
+        }
+        return { ...anchor(), full: true };
+      };
       const closePop = (refocus = true) => { setPop(null); if (refocus) chip.current?.focus?.(); };
       useOutside(!!pop, [popRef, chip], () => closePop(false));
       React.useEffect(() => {
@@ -378,7 +451,7 @@ body[data-ds-dark-theme] .lghc-float{color-scheme:dark}
           const next = await change({ select: name });
           closePop(false);
           const profile = next.profiles.find(p => p.name === name);
-          setToast({ name, login: profile?.login, previous: from, at: anchor() });
+          setToast({ name, login: profile?.login, previous: from, at: toastAt() });
         } catch (e) {
           // Put the selection back, and keep the switcher open so the user can retry or choose another.
           setData(current => current && { ...current, selected: from });
@@ -411,12 +484,44 @@ body[data-ds-dark-theme] .lghc-float{color-scheme:dark}
         h('style', null, css),
         noProfiles
           ? h('button', { type: 'button', ref: chip, className: 'lghc-chip', style: chipStyle, title: t('setUp'), onClick: openDialog }, icons.plus(13), t('setUp'))
-          : h('button', { type: 'button', ref: chip, className: 'lghc-chip', style: chipStyle, title: hint, 'aria-label': t('switchProfile') + ': ' + label, 'aria-busy': confirming ? 'true' : 'false', 'aria-haspopup': 'listbox', 'aria-expanded': pop ? 'true' : 'false', disabled: !data && !error || confirming || pending === 'list' && !data,
+          : h('button', { type: 'button', ref: chip, className: 'lghc-chip' + (narrow ? ' lghc-chip-compact' : ''), style: chipStyle, title: hint, 'aria-label': t('switchProfile') + ': ' + label, 'aria-busy': confirming ? 'true' : 'false', 'aria-haspopup': 'listbox', 'aria-expanded': pop ? 'true' : 'false', disabled: !data && !error || confirming || pending === 'list' && !data,
               onClick: () => { if (pop) closePop(); else { setToast(null); setPopError(''); if (!data) run(); setPop(anchor()); } },
               onKeyDown: e => { if (e.key === 'ArrowDown' && !pop) { e.preventDefault(); setToast(null); setPopError(''); if (!data) run(); setPop(anchor()); } } },
-              current ? h(Avatar, { name: current.name, login: current.login, size: 'xs' }) : h(NoneAvatar, { size: 'xs' }),
-              h('span', { className: 'lghc-chip-label' }, label), confirming ? h('span', { className: 'lghc-spin' }, icons.spinner()) : icons.caret()),
-        pop ? float({ ref: popRef, className: 'lghc-pop', role: 'dialog', 'aria-label': t('popTitle'), style: { left: pop.left, bottom: pop.bottom },
+              ...(narrow
+                ? [current ? h(Avatar, { key: 'a', name: current.name, login: current.login, size: 'sm' }) : h(NoneAvatar, { key: 'a', size: 'sm' }),
+                   confirming ? h('span', { key: 's', className: 'lghc-spin' }, icons.spinner()) : selected ? h('span', { key: 'd', className: 'lghc-chip-dot' }) : null]
+                : [current ? h(Avatar, { key: 'a', name: current.name, login: current.login, size: 'xs' }) : h(NoneAvatar, { key: 'a', size: 'xs' }),
+                   h('span', { key: 'l', className: 'lghc-chip-label' }, label), confirming ? h('span', { key: 's', className: 'lghc-spin' }, icons.spinner()) : h('span', { key: 'c', style: { display: 'inline-flex' } }, icons.caret())])),
+        pop ? (narrow
+          ? float({ className: 'lghc-sheet-root' },
+              h('div', { className: 'lghc-scrim', 'aria-hidden': true, onClick: () => closePop() }),
+              h('div', { ref: popRef, className: 'lghc-pop lghc-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('popTitle'),
+                  onKeyDown: e => { if (e.key === 'Escape') { e.preventDefault(); closePop(); } else arrowFocus(e, popRef, '[role=option],.lghc-mi'); },
+                  // Swipe down from the top of the sheet to close it.
+                  onTouchStart: e => { drag.current = popRef.current?.scrollTop > 0 ? null : e.touches?.[0]?.clientY ?? null; },
+                  onTouchMove: e => { if (drag.current === null) return; const dy = Math.max(0, (e.touches?.[0]?.clientY ?? drag.current) - drag.current); if (popRef.current) popRef.current.style.transform = dy ? `translateY(${dy}px)` : ''; },
+                  onTouchEnd: e => { if (drag.current === null) return; const dy = (e.changedTouches?.[0]?.clientY ?? drag.current) - drag.current; drag.current = null; if (popRef.current) popRef.current.style.transform = ''; if (dy > 80) closePop(); } },
+                h('div', { className: 'lghc-grab', 'aria-hidden': true }),
+                h('div', { className: 'lghc-sheet-head' },
+                  h('div', { className: 'lghc-head-text' }, h('div', { className: 'lghc-title' }, t('profile')), h('p', { className: 'lghc-sub' }, t('sheetSub'))),
+                  h('button', { className: 'lghc-btn lghc-btn-ghost lghc-btn-icon', type: 'button', 'aria-label': t('close'), title: t('close'), onClick: () => closePop() }, icons.close())),
+            data
+              ? h('div', { role: 'listbox', 'aria-label': t('profile'), 'aria-busy': confirming ? 'true' : 'false' }, options.map(o => {
+                  const isTarget = confirming && o.value === switching;
+                  const isChecked = o.value === selected;
+                  return h('button', { key: o.key, type: 'button', role: 'option', className: 'lghc-opt', 'aria-selected': isChecked ? 'true' : 'false', 'aria-disabled': confirming ? 'true' : 'false', disabled: confirming, onClick: () => switchTo(o.value) },
+                    o.profile ? h(Avatar, { name: o.profile.name, login: o.profile.login, size: narrow ? undefined : 'sm' }) : h(NoneAvatar, { size: narrow ? undefined : 'sm' }),
+                    h('span', { className: 'lghc-opt-text' },
+                      h('span', { className: 'lghc-name' }, o.profile ? o.profile.name : t('none')),
+                      h('span', { className: 'lghc-hint' }, isTarget ? t('switching') : o.profile ? (o.profile.login ? '@' + o.profile.login : t(TYPES[o.profile.type])) : t('noneHint'))),
+                    isTarget ? h('span', { className: 'lghc-spin', role: 'status' }, icons.spinner()) : isChecked ? h('span', { className: 'lghc-check' }, icons.check(15)) : null);
+                }))
+              : h('div', { className: 'lghc-tip', role: 'alert', style: { padding: '4px 9px' } }, error || t('loading')),
+            popError ? h('div', { className: 'lghc-alert', role: 'alert', style: { margin: '4px 5px 2px' } }, icons.alert(14), popError) : null,
+            h('div', { className: 'lghc-sep' }),
+            data ? null : h('button', { type: 'button', className: 'lghc-mi', onClick: run }, t('retry')),
+            h('button', { type: 'button', className: 'lghc-mi', disabled: confirming, 'aria-label': t('manage'), onClick: openDialog }, icons.gear(), t('manageShort'))))
+          : float({ ref: popRef, className: 'lghc-pop', role: 'dialog', 'aria-label': t('popTitle'), style: { left: pop.left, bottom: pop.bottom },
             onKeyDown: e => { if (e.key === 'Escape') { e.preventDefault(); closePop(); } else arrowFocus(e, popRef, '[role=option],.lghc-mi'); } },
             h('div', { className: 'lghc-pop-head' }, t('popTitle')),
             data
@@ -434,8 +539,8 @@ body[data-ds-dark-theme] .lghc-float{color-scheme:dark}
             popError ? h('div', { className: 'lghc-alert', role: 'alert', style: { margin: '4px 5px 2px' } }, icons.alert(14), popError) : null,
             h('div', { className: 'lghc-sep' }),
             data ? null : h('button', { type: 'button', className: 'lghc-mi', onClick: run }, t('retry')),
-            h('button', { type: 'button', className: 'lghc-mi', disabled: confirming, 'aria-label': t('manage'), onClick: openDialog }, icons.gear(), t('manageShort'))) : null,
-        toast ? float({ className: 'lghc-toast', role: 'status', style: { left: toast.at.left, bottom: toast.at.bottom } },
+            h('button', { type: 'button', className: 'lghc-mi', disabled: confirming, 'aria-label': t('manage'), onClick: openDialog }, icons.gear(), t('manageShort')))) : null,
+        toast ? float({ className: 'lghc-toast' + (toast.at.full ? ' lghc-toast-full' : ''), role: 'status', style: toast.at.full ? { left: 12, right: 12, bottom: toast.at.bottom } : { left: toast.at.left, bottom: toast.at.bottom } },
             icons.check(15),
             h('span', null, ...(toast.name ? [t('nowUsing'), ' ', h('b', null, toast.name), toast.login ? ' (@' + toast.login + ')' : ''] : [t('cleared')])),
             h('button', { type: 'button', className: 'lghc-toast-btn', onClick: undo, disabled: confirming }, t('undo'))) : null,
@@ -454,6 +559,7 @@ body[data-ds-dark-theme] .lghc-float{color-scheme:dark}
     function ProfileRow({ t, profile, name, checked, busy, switching, menuOpen, setMenu, confirming, setConfirm, onSelect, onRemove, onCopy, copied }) {
       const menuRef = React.useRef(null);
       const kebab = React.useRef(null);
+      const narrow = useNarrow();
       useOutside(menuOpen, [menuRef, kebab], () => setMenu(''));
       React.useEffect(() => { if (menuOpen) menuRef.current?.querySelector?.('.lghc-mi')?.focus?.(); }, [menuOpen]);
       // The menu is fixed to the viewport under its button, so the scrolling list cannot clip it.
@@ -476,7 +582,16 @@ body[data-ds-dark-theme] .lghc-float{color-scheme:dark}
               h('span', { className: 'lghc-name' }, profile ? profile.name : name),
               profile ? h(Meta, { t, profile }) : h('span', { className: 'lghc-meta' }, h('span', { className: 'lghc-warn' }, icons.alert(12), t('missing'))))),
           profile ? h('button', { ref: kebab, type: 'button', className: 'lghc-btn lghc-btn-ghost lghc-btn-icon lghc-kebab', 'aria-label': t('more') + ' ' + name, title: t('more') + ' ' + name, 'aria-haspopup': 'menu', 'aria-expanded': menuOpen ? 'true' : 'false', disabled: !!busy, onClick: toggle }, icons.dots()) : null,
-          menuOpen ? h('div', { ref: menuRef, className: 'lghc-menu', role: 'menu', style: at ?? { right: 8, top: 0, position: 'absolute' }, 'aria-label': t('more') + ' ' + name, onKeyDown: e => { if (e.key === 'Escape' || e.key === 'Tab') { if (e.key === 'Escape') e.preventDefault(); closeMenu(); } else arrowFocus(e, menuRef, '.lghc-mi'); } },
+          menuOpen && narrow ? h('div', { className: 'lghc-action-root' },
+            h('div', { className: 'lghc-scrim', 'aria-hidden': true, onClick: closeMenu }),
+            h('div', { className: 'lghc-action', ref: menuRef, role: 'menu', 'aria-label': t('more') + ' ' + name, onKeyDown: e => { if (e.key === 'Escape' || e.key === 'Tab') { if (e.key === 'Escape') e.preventDefault(); closeMenu(); } else arrowFocus(e, menuRef, '.lghc-mi'); } },
+              h('div', { className: 'lghc-action-grp' },
+                h('div', { className: 'lghc-action-head' }, h('b', null, name), profile.login ? ' · @' + profile.login : ''),
+            profile.type === 'ssh' && profile.publicKey ? h('button', { type: 'button', role: 'menuitem', className: 'lghc-mi', onClick: () => { onCopy(profile.publicKey, name); closeMenu(); } }, icons.copy(), copied === name ? t('copied') : t('copyKey')) : null,
+            profile.login && loginPattern.test(profile.login) ? h('a', { role: 'menuitem', className: 'lghc-mi', href: `https://github.com/${profile.login}`, target: '_blank', rel: 'noopener noreferrer', onClick: () => setMenu('') }, icons.external(), t('viewGithub')) : null,
+            h('button', { type: 'button', role: 'menuitem', className: 'lghc-mi lghc-mi-danger', onClick: () => { setMenu(''); setConfirm(name); } }, icons.trash(), t('remove'))),
+              h('button', { type: 'button', className: 'lghc-action-cancel', onClick: closeMenu }, t('cancel')))) : null,
+          menuOpen && !narrow ? h('div', { ref: menuRef, className: 'lghc-menu', role: 'menu', style: at ?? { right: 8, top: 0, position: 'absolute' }, 'aria-label': t('more') + ' ' + name, onKeyDown: e => { if (e.key === 'Escape' || e.key === 'Tab') { if (e.key === 'Escape') e.preventDefault(); closeMenu(); } else arrowFocus(e, menuRef, '.lghc-mi'); } },
             profile.type === 'ssh' && profile.publicKey ? h('button', { type: 'button', role: 'menuitem', className: 'lghc-mi', onClick: () => { onCopy(profile.publicKey, name); closeMenu(); } }, icons.copy(), copied === name ? t('copied') : t('copyKey')) : null,
             profile.login && loginPattern.test(profile.login) ? h('a', { role: 'menuitem', className: 'lghc-mi', href: `https://github.com/${profile.login}`, target: '_blank', rel: 'noopener noreferrer', onClick: () => setMenu('') }, icons.external(), t('viewGithub')) : null,
             profile.publicKey || profile.login ? h('div', { className: 'lghc-sep', role: 'separator' }) : null,

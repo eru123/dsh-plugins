@@ -99,7 +99,7 @@ function fakeHost(initial) {
   return Object.assign(host, { state, calls, flow, fetch, failWith: error => { nextError = error; }, posts: () => calls.filter(c => c.init.method === 'POST').map(c => JSON.parse(c.init.body)) });
 }
 
-async function open(host, { manage = true } = {}) {
+async function open(host, { manage = true, narrow = false } = {}) {
   const runtime = createRuntime();
   let slot, dict;
   const clipboard = [];
@@ -116,7 +116,7 @@ async function open(host, { manage = true } = {}) {
   const reactDom = { createPortal: (child, container) => { portal.targets.push(container); return { portal: child, container }; } };
   const body = { tagName: 'BODY' };
   vm.runInNewContext(source, {
-    window: { addEventListener: on('window'), removeEventListener() {}, getSelection: () => ({}), __ModuleLoader__: { load(mod) { mod.factory(name => { assert.ok(['react', 'react-dom'].includes(name), name); return name === 'react' ? React : reactDom; }).apply(ctx); } } },
+    window: { addEventListener: on('window'), removeEventListener() {}, getSelection: () => ({}), ...(narrow ? { matchMedia: query => ({ matches: query === '(max-width: 640px)', addEventListener() {}, removeEventListener() {} }) } : {}), __ModuleLoader__: { load(mod) { mod.factory(name => { assert.ok(['react', 'react-dom'].includes(name), name); return name === 'react' ? React : reactDom; }).apply(ctx); } } },
     document: { hidden: false, body, addEventListener: on('document'), removeEventListener() {} },
     navigator: { clipboard: { writeText: async value => { clipboard.push(value); } } },
     fetch: host.fetch, URLSearchParams, setTimeout, clearTimeout,
@@ -442,7 +442,7 @@ test('SSH generates a key, locks the name, copies the key, and finishes in the s
   assert.equal(host.state.selected, 'deploy');
   assert.equal(radioOf(app.dialog(), 'deploy').props['aria-checked'], 'true');
 });
-test('every color follows the theme tokens; only the backdrop is literal and theme-aware', async () => {
+test('every color follows the theme tokens; only the overlays are literal and theme-aware', async () => {
   const app = await open(fakeHost(profiles));
   click(app.chip());
   await goTo(app);
@@ -451,8 +451,8 @@ test('every color follows the theme tokens; only the backdrop is literal and the
   assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(css), false);
   const literals = css.match(/rgba?\([^)]*\)/g) ?? [];
   assert.equal(literals.length, 2);
-  assert.match(css, /\.lghc>dialog::backdrop\{background:rgba\(0,0,0,\.4\)\}/);
-  assert.match(css, /body\[data-ds-dark-theme\] \.lghc>dialog::backdrop\{background:rgba\(0,0,0,\.62\)\}/);
+  assert.match(css, /\.lghc>dialog::backdrop,\.lghc-scrim\{background:rgba\(0,0,0,\.4\)\}/);
+  assert.match(css, /body\[data-ds-dark-theme\] \.lghc>dialog::backdrop,body\[data-ds-dark-theme\] \.lghc-scrim\{background:rgba\(0,0,0,\.62\)\}/);
   for (const node of all(tree, n => n.props?.style && typeof n.props.style === 'object')) {
     for (const [property, value] of Object.entries(node.props.style)) {
       if (/color|background|border|shadow|fill|stroke/i.test(property)) assert.ok(/^(var\(|transparent$|inherit$|currentColor$|none$|0$)/.test(String(value)), `${property}: ${value}`);
@@ -644,4 +644,98 @@ test('a refused selection in the dialog list goes back to the real selection', a
   assert.equal(named('personal').props['aria-checked'], 'false', 'the refused row is no longer checked');
   assert.equal(named('No profile').props['aria-checked'], 'true', 'the real selection is shown again');
   assert.equal(text(byClass(app.dialog(), 'lghc-alert')[0]), 'Check the name and token, then try again.');
+});
+
+// ---- phones: under 640px wide ----
+const sheetRoot = app => all(app.dock(), node => hasClass(node, 'lghc-sheet-root'))[0];
+test('on a phone the dock chip shows only the avatar, with a dot when a profile is active', async () => {
+  const app = await open(fakeHost({ ...profiles, selected: 'personal' }), { manage: false, narrow: true });
+  const chip = app.chip();
+  assert.ok(hasClass(chip, 'lghc-chip-compact'));
+  assert.ok(chip.props.style.height <= 22, 'the dock line keeps its height; the hit area grows through ::after');
+  assert.equal(byClass(chip, 'lghc-chip-label').length, 0, 'no name in the dock');
+  assert.equal(byClass(chip, 'lghc-chip-dot').length, 1);
+  assert.equal(chip.props['aria-label'], 'Switch GitHub profile: personal', 'the name stays in the accessible label');
+  click(chip);
+  click(app.option('No profile'));
+  await settle();
+  assert.equal(byClass(app.chip(), 'lghc-chip-dot').length, 0, 'no dot without a profile');
+  const css = text(all(app.dock(), node => node.type === 'style')[0]);
+  assert.match(css, /\.lghc-chip-compact::after\{content:"";position:absolute;inset:-11px\}/, '44px touch target');
+});
+test('on a phone the switcher is a bottom sheet with a scrim, and the toast spans the screen', async () => {
+  const host = fakeHost(profiles);
+  const app = await open(host, { manage: false, narrow: true });
+  click(app.chip());
+  const root = sheetRoot(app);
+  assert.ok(root?.portal, 'the sheet renders through a portal');
+  assert.ok(app.portalsToBody());
+  const sheet = app.pop();
+  assert.ok(hasClass(sheet, 'lghc-sheet'));
+  assert.equal(sheet.props.role, 'dialog');
+  assert.equal(sheet.props['aria-modal'], 'true');
+  assert.equal(sheet.props.style, undefined, 'not positioned from the chip');
+  assert.match(text(byClass(sheet, 'lghc-sheet-head')[0]), /GitHub profile.*For this session · connector commands only/);
+  assert.deepEqual(all(sheet, n => n.props?.role === 'option').map(n => text(byClass(n, 'lghc-name')[0])), ['work', 'personal', 'No profile']);
+  click(app.option('personal'));
+  await settle();
+  assert.equal(host.state.selected, 'personal');
+  assert.equal(app.pop(), undefined);
+  const toast = app.toast();
+  assert.ok(hasClass(toast, 'lghc-toast-full'));
+  assert.equal(toast.props.style.left, 12);
+  assert.equal(toast.props.style.right, 12);
+});
+test('on a phone the scrim, the close button, a swipe down and Escape all close the sheet', async () => {
+  const app = await open(fakeHost(profiles), { manage: false, narrow: true });
+  click(app.chip());
+  click(byClass(sheetRoot(app), 'lghc-scrim')[0]);
+  assert.equal(app.pop(), undefined, 'scrim');
+  click(app.chip());
+  click(all(app.pop(), n => n.type === 'button' && n.props['aria-label'] === 'Close')[0]);
+  assert.equal(app.pop(), undefined, 'close button');
+  click(app.chip());
+  app.pop().props.onTouchStart({ touches: [{ clientY: 100 }] });
+  app.pop().props.onTouchEnd({ changedTouches: [{ clientY: 150 }] });
+  assert.ok(app.pop(), 'a short drag keeps it open');
+  app.pop().props.onTouchStart({ touches: [{ clientY: 100 }] });
+  app.pop().props.onTouchEnd({ changedTouches: [{ clientY: 220 }] });
+  assert.equal(app.pop(), undefined, 'swipe down');
+  click(app.chip());
+  key(app.pop(), 'Escape');
+  assert.equal(app.pop(), undefined, 'Escape');
+});
+test('on a phone ⋯ opens an action sheet inside the dialog; Remove still confirms under the row', async () => {
+  const host = fakeHost({ ...profiles, selected: 'personal' });
+  const app = await open(host, { narrow: true });
+  click(kebabOf(app.dialog(), 'personal'));
+  const sheet = byClass(app.dialog(), 'lghc-action')[0];
+  assert.ok(sheet, 'action sheet is open');
+  assert.equal(sheet.portal, undefined, 'it stays inside the modal dialog');
+  assert.equal(sheet.props.role, 'menu');
+  assert.equal(byClass(app.dialog(), 'lghc-menu').length, 0, 'no dropdown menu on a phone');
+  assert.equal(text(all(byClass(sheet, 'lghc-action-head')[0], n => n.type === 'b')[0]), 'personal');
+  assert.match(text(byClass(sheet, 'lghc-action-head')[0]), /· @alice/);
+  assert.deepEqual(all(sheet, n => n.props?.role === 'menuitem').map(text), ['View on GitHub', 'Remove…']);
+  click(byText(sheet, 'button', 'Cancel'));
+  assert.equal(byClass(app.dialog(), 'lghc-action').length, 0, 'Cancel closes it');
+  click(kebabOf(app.dialog(), 'work'));
+  click(byClass(byClass(app.dialog(), 'lghc-action-root')[0], 'lghc-scrim')[0]);
+  assert.equal(byClass(app.dialog(), 'lghc-action').length, 0, 'the scrim closes it');
+  click(kebabOf(app.dialog(), 'work'));
+  assert.deepEqual(all(byClass(app.dialog(), 'lghc-action')[0], n => n.props?.role === 'menuitem').map(text), ['Copy public key', 'Remove…']);
+  click(menuItem(app.dialog(), 'Remove…'));
+  assert.equal(byClass(app.dialog(), 'lghc-action').length, 0);
+  click(byText(all(app.dialog(), n => n.props?.role === 'alertdialog')[0], 'button', 'Remove profile'));
+  await settle();
+  assert.deepEqual(host.posts(), [{ sessionId: 'A', remove: 'work' }]);
+});
+test('on a phone the dialog fills the screen and keeps touch-sized controls', async () => {
+  const app = await open(fakeHost(profiles), { narrow: true });
+  const css = text(all(app.dock(), node => node.type === 'style')[0]);
+  const phone = css.slice(css.indexOf('@media (max-width:640px){'));
+  assert.match(phone, /\.lghc-dlg\{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0/);
+  assert.match(phone, /\.lghc-input\{height:44px;font-size:16px\}/, '16px inputs stop iOS from zooming');
+  assert.match(phone, /\.lghc-pick\{min-height:64px/);
+  assert.match(css, /env\(safe-area-inset-bottom,0px\)/);
 });
