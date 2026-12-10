@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Files",
+    "description": "Adds a Files page to the sidebar. It lists every file your sessions touched: attachments you uploaded, files an agent handed over or created, and files it edited. Filter, search, preview, and download one file or a .zip."
+  }
+}

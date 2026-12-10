@@ -1,0 +1,4 @@
+# @local/dsh-files bundle patch: one Host row that indexes session files and serves them.
+- insert:
+    - id: dsh-files
+      name: '@local/dsh-files'
