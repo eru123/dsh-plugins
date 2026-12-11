@@ -58,7 +58,7 @@ test('profiles, selections, route and runner agree per session', async t => {
     assert.equal(selected('A', 'another-profile'), null);
     const env = { ...process.env, ...vars, DSH_SESSION_ID: 'A' };
     const run = e => spawnSync(process.execPath, [vars.DSH_GITHUB_RUNNER, 'nonsense'], { env: e, encoding: 'utf8' }).stderr;
-    assert.match(run(env), /Use git ls-remote/);
+    assert.ok(run(env).includes('git ls-remote OWNER/REPO'));
     assert.match(run({ ...env, DSH_SESSION_ID: 'B' }), /Select an existing/);
     assert.equal(call('A', ' clear').kind, 'success');
     assert.match(run(env), /Select an existing/);
