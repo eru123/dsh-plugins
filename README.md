@@ -12,6 +12,7 @@ The facts below were verified against DSH 0.2.2-rc.5 on this machine.
 - [dsh-dispatcher](plugins/dsh-dispatcher/)
 - [dsh-files](plugins/dsh-files/)
 - [dsh-reload](plugins/dsh-reload/)
+- [dsh-browser](plugins/dsh-browser/)
 - [dsh-github-connector](plugins/dsh-github-connector/)
 - [dsh-mcp-searxng](plugins/dsh-mcp-searxng/)
 - [dsh-skill-mention](plugins/dsh-skill-mention/)

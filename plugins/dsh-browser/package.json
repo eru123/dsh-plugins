@@ -1,0 +1,24 @@
+{
+  "name": "@local/dsh-browser",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lets agents use tabs in your own Chrome through the SKIDDPH Browser extension: open, look, click, type, scroll and screenshot, with approval per site.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "icon": "./icon.svg",
+  "files": ["index.js", "bridge.js", "store.js", "tools.js", "zip.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md", "extension/*", "e2e/*", "index.test.mjs"],
+  "scripts": { "test": "node --test *.test.mjs" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-locale", "@deepseek-ai/dsh-client-ui-layout", "@deepseek-ai/dsh-client-ui-sidebar"]
+    }
+  }
+}

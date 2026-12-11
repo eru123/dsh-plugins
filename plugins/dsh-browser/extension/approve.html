@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Allow the agent?</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="ui.css"></head>
+<body class="approve"><main>
+  <img src="icon-48.png" alt="" width="40" height="40">
+  <h1>Let the agent use <span id="host"></span>?</h1>
+  <p>An agent in your SKIDDPH Harness wants to open <b id="url"></b>.</p>
+  <p class="muted">It works in this tab group, signed in as you. It can read pages and click on this site. It never types passwords or card numbers, and you can stop it at any time.</p>
+  <div class="buttons">
+    <button id="session" class="primary">Allow until Chrome closes</button>
+    <button id="always">Always allow this site</button>
+    <button id="deny">Not this time</button>
+    <button id="never" class="link">Never allow this site</button>
+  </div>
+  <p id="done" class="muted" hidden></p>
+</main><script src="approve.js" type="module"></script></body></html>

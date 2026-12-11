@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "SKIDDPH Browser",
+  "version": "1.0.0",
+  "description": "Lets agents in your SKIDDPH Harness use tabs in this Chrome, in their own tab group, with your approval per site.",
+  "minimum_chrome_version": "116",
+  "permissions": ["debugger", "tabs", "tabGroups", "storage", "scripting", "offscreen", "alarms"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_popup": "popup.html", "default_title": "SKIDDPH Browser", "default_icon": { "16": "icon-16.png", "32": "icon-32.png" } },
+  "icons": { "16": "icon-16.png", "32": "icon-32.png", "48": "icon-48.png", "128": "icon-128.png" }
+}

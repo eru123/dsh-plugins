@@ -1,0 +1,5 @@
+# @local/dsh-browser bundle patch: one Host row. It runs the browser bridge and registers the
+# browser_* tools globally, so every agent preset gets them.
+- insert:
+    - id: dsh-browser
+      name: '@local/dsh-browser'
